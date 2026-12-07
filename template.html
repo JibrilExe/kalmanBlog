@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kalman Filter Altimeter for Rockets: Barometer + Accelerometer Fusion in C</title>
+<meta name="description" content="How to build a rocket altimeter with a Kalman filter: fusing barometer and accelerometer data in C on an STM32, with real flight code, the math behind it and lessons from actual flights.">
+<meta name="author" content="Cedric Mekeirle">
+<link rel="canonical" href="https://jibrilexe.github.io/kalmanBlog/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Kalman Filter Altimeter for Rockets: Barometer + Accelerometer Fusion in C">
+<meta property="og:description" content="Fusing barometer and accelerometer data with a Kalman filter on a rocket flight computer, with real flight code and flight data.">
+<meta property="og:url" content="https://jibrilexe.github.io/kalmanBlog/">
+<meta property="og:image" content="https://jibrilexe.github.io/kalmanBlog/image.png">
+<meta property="article:author" content="Cedric Mekeirle">
+<meta property="article:published_time" content="2026-12-07">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "Kalman Filter Altimeter for Rockets: Barometer + Accelerometer Fusion in C",
+  "description": "How to build a rocket altimeter with a Kalman filter: fusing barometer and accelerometer data in C on an STM32, with real flight code, the math behind it and lessons from actual flights.",
+  "image": "https://jibrilexe.github.io/kalmanBlog/image.png",
+  "datePublished": "2026-12-07",
+  "author": {
+    "@type": "Person",
+    "name": "Cedric Mekeirle",
+    "url": "https://jibrilexe.github.io/portfolio-better/"
+  },
+  "mainEntityOfPage": "https://jibrilexe.github.io/kalmanBlog/",
+  "keywords": "Kalman filter, altimeter, rocket, barometer, accelerometer, sensor fusion, STM32, flight computer"
+}
+</script>
+$if(highlighting-css)$
+<style>
+$highlighting-css$
+</style>
+$endif$
+$for(css)$
+<link rel="stylesheet" href="$css$">
+$endfor$
+$math$
+<style>
+:root {
+color-scheme: light;
+--ink: #20231f;
+--muted: #686d65;
+--line: #d9ddd5;
+--paper: #f6f7f3;
+--panel: #ffffff;
+--accent: #b6532f;
+}
+* { box-sizing: border-box; }
+body {
+margin: 0;
+background: var(--paper);
+color: var(--ink);
+font-family: Georgia, "Times New Roman", serif;
+line-height: 1.6;
+}
+main {
+width: min(760px, calc(100% - 40px));
+margin: 0 auto;
+padding: 72px 0 88px;
+}
+.eyebrow {
+margin: 0 0 14px;
+color: var(--accent);
+font-family: Arial, sans-serif;
+font-size: 0.75rem;
+font-weight: 700;
+letter-spacing: 0.14em;
+text-transform: uppercase;
+}
+h1 { margin: 0 0 36px; line-height: 1.2; }
+h2 {
+margin: 52px 0 14px;
+padding-top: 30px;
+border-top: 1px solid var(--line);
+font-size: 1.6rem;
+font-weight: 400;
+line-height: 1.25;
+}
+h3 { margin: 32px 0 10px; font-size: 1.2rem; }
+p, li { font-size: 1.05rem; }
+p { margin: 0 0 18px; }
+a { color: var(--accent); }
+img {
+display: block;
+max-width: 100%;
+height: auto;
+margin: 24px 0;
+background: var(--panel);
+border: 1px solid var(--line);
+}
+code {
+font-family: Consolas, "Courier New", monospace;
+font-size: 0.9em;
+}
+:not(pre) > code {
+padding: 1px 5px;
+background: #eceee8;
+border-radius: 3px;
+}
+div.sourceCode, pre {
+margin: 0 0 24px;
+background: var(--panel);
+border: 1px solid var(--line);
+}
+pre {
+padding: 16px 18px;
+overflow-x: auto;
+font-size: 0.85rem;
+line-height: 1.5;
+}
+div.sourceCode pre { margin: 0; border: 0; }
+pre code { font-size: 1em; }
+.katex-display {
+overflow-x: auto;
+overflow-y: hidden;
+padding: 4px 0;
+}
+.katex { font-size: 1.1em; }
+footer {
+margin-top: 72px;
+padding-top: 16px;
+border-top: 1px solid var(--line);
+color: var(--muted);
+font-family: Arial, sans-serif;
+font-size: 0.85rem;
+}
+footer a { font-weight: 700; text-decoration: none; }
+footer a:hover, footer a:focus-visible { text-decoration: underline; }
+@media (max-width: 700px) {
+main { width: min(100% - 28px, 560px); padding: 44px 0 60px; }
+}
+</style>
+</head>
+<body>
+<main>
+<article>
+<p class="eyebrow">Blog - Cedric Mekeirle</p>
+$body$
+</article>
+<footer>
+<p>Written by Cedric Mekeirle · <a href="https://jibrilexe.github.io/portfolio-better/">Portfolio</a></p>
+</footer>
+</main>
+</body>
+</html>

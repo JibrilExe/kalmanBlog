@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kalman Filter Altimeter for Rockets: Barometer + Accelerometer Fusion in C</title>
+<meta name="description" content="How to build a rocket altimeter with a Kalman filter: fusing barometer and accelerometer data in C on an STM32, with real flight code, the math behind it and lessons from actual flights.">
+<meta name="author" content="Cedric Mekeirle">
+<link rel="canonical" href="https://jibrilexe.github.io/kalmanBlog/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Kalman Filter Altimeter for Rockets: Barometer + Accelerometer Fusion in C">
+<meta property="og:description" content="Fusing barometer and accelerometer data with a Kalman filter on a rocket flight computer, with real flight code and flight data.">
+<meta property="og:url" content="https://jibrilexe.github.io/kalmanBlog/">
+<meta property="og:image" content="https://jibrilexe.github.io/kalmanBlog/image.png">
+<meta property="article:author" content="Cedric Mekeirle">
+<meta property="article:published_time" content="2026-12-07">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "Kalman Filter Altimeter for Rockets: Barometer + Accelerometer Fusion in C",
+  "description": "How to build a rocket altimeter with a Kalman filter: fusing barometer and accelerometer data in C on an STM32, with real flight code, the math behind it and lessons from actual flights.",
+  "image": "https://jibrilexe.github.io/kalmanBlog/image.png",
+  "datePublished": "2026-12-07",
+  "author": {
+    "@type": "Person",
+    "name": "Cedric Mekeirle",
+    "url": "https://jibrilexe.github.io/portfolio-better/"
+  },
+  "mainEntityOfPage": "https://jibrilexe.github.io/kalmanBlog/",
+  "keywords": "Kalman filter, altimeter, rocket, barometer, accelerometer, sensor fusion, STM32, flight computer"
+}
+</script>
+<style>
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+    color: #aaaaaa;
+  }
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
+div.sourceCode
+  {  background-color: #f8f8f8; }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ef2929; } /* Alert */
+code span.an { color: #8f5902; font-weight: bold; font-style: italic; } /* Annotation */
+code span.at { color: #204a87; } /* Attribute */
+code span.bn { color: #0000cf; } /* BaseN */
+code span.cf { color: #204a87; font-weight: bold; } /* ControlFlow */
+code span.ch { color: #4e9a06; } /* Char */
+code span.cn { color: #8f5902; } /* Constant */
+code span.co { color: #8f5902; font-style: italic; } /* Comment */
+code span.cv { color: #8f5902; font-weight: bold; font-style: italic; } /* CommentVar */
+code span.do { color: #8f5902; font-weight: bold; font-style: italic; } /* Documentation */
+code span.dt { color: #204a87; } /* DataType */
+code span.dv { color: #0000cf; } /* DecVal */
+code span.er { color: #a40000; font-weight: bold; } /* Error */
+code span.ex { } /* Extension */
+code span.fl { color: #0000cf; } /* Float */
+code span.fu { color: #204a87; font-weight: bold; } /* Function */
+code span.im { } /* Import */
+code span.in { color: #8f5902; font-weight: bold; font-style: italic; } /* Information */
+code span.kw { color: #204a87; font-weight: bold; } /* Keyword */
+code span.op { color: #ce5c00; font-weight: bold; } /* Operator */
+code span.ot { color: #8f5902; } /* Other */
+code span.pp { color: #8f5902; font-style: italic; } /* Preprocessor */
+code span.sc { color: #ce5c00; font-weight: bold; } /* SpecialChar */
+code span.ss { color: #4e9a06; } /* SpecialString */
+code span.st { color: #4e9a06; } /* String */
+code span.va { color: #000000; } /* Variable */
+code span.vs { color: #4e9a06; } /* VerbatimString */
+code span.wa { color: #8f5902; font-weight: bold; font-style: italic; } /* Warning */
+</style>
+<script defer=""
+src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script>document.addEventListener("DOMContentLoaded", function () {
+ var mathElements = document.getElementsByClassName("math");
+ var macros = [];
+ for (var i = 0; i < mathElements.length; i++) {
+  var texText = mathElements[i].firstChild;
+  if (mathElements[i].tagName == "SPAN") {
+   katex.render(texText.data, mathElements[i], {
+    displayMode: mathElements[i].classList.contains('display'),
+    throwOnError: false,
+    macros: macros,
+    fleqn: false
+   });
+}}});
+</script>
+<link rel="stylesheet"
+href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+<style>
+:root {
+color-scheme: light;
+--ink: #20231f;
+--muted: #686d65;
+--line: #d9ddd5;
+--paper: #f6f7f3;
+--panel: #ffffff;
+--accent: #b6532f;
+}
+* { box-sizing: border-box; }
+body {
+margin: 0;
+background: var(--paper);
+color: var(--ink);
+font-family: Georgia, "Times New Roman", serif;
+line-height: 1.6;
+}
+main {
+width: min(760px, calc(100% - 40px));
+margin: 0 auto;
+padding: 72px 0 88px;
+}
+.eyebrow {
+margin: 0 0 14px;
+color: var(--accent);
+font-family: Arial, sans-serif;
+font-size: 0.75rem;
+font-weight: 700;
+letter-spacing: 0.14em;
+text-transform: uppercase;
+}
+h1 { margin: 0 0 36px; line-height: 1.2; }
+h2 {
+margin: 52px 0 14px;
+padding-top: 30px;
+border-top: 1px solid var(--line);
+font-size: 1.6rem;
+font-weight: 400;
+line-height: 1.25;
+}
+h3 { margin: 32px 0 10px; font-size: 1.2rem; }
+p, li { font-size: 1.05rem; }
+p { margin: 0 0 18px; }
+a { color: var(--accent); }
+img {
+display: block;
+max-width: 100%;
+height: auto;
+margin: 24px 0;
+background: var(--panel);
+border: 1px solid var(--line);
+}
+code {
+font-family: Consolas, "Courier New", monospace;
+font-size: 0.9em;
+}
+:not(pre) > code {
+padding: 1px 5px;
+background: #eceee8;
+border-radius: 3px;
+}
+div.sourceCode, pre {
+margin: 0 0 24px;
+background: var(--panel);
+border: 1px solid var(--line);
+}
+pre {
+padding: 16px 18px;
+overflow-x: auto;
+font-size: 0.85rem;
+line-height: 1.5;
+}
+div.sourceCode pre { margin: 0; border: 0; }
+pre code { font-size: 1em; }
+.katex-display {
+overflow-x: auto;
+overflow-y: hidden;
+padding: 4px 0;
+}
+.katex { font-size: 1.1em; }
+footer {
+margin-top: 72px;
+padding-top: 16px;
+border-top: 1px solid var(--line);
+color: var(--muted);
+font-family: Arial, sans-serif;
+font-size: 0.85rem;
+}
+footer a { font-weight: 700; text-decoration: none; }
+footer a:hover, footer a:focus-visible { text-decoration: underline; }
+@media (max-width: 700px) {
+main { width: min(100% - 28px, 560px); padding: 44px 0 60px; }
+}
+</style>
+</head>
+<body>
+<main>
+<article>
+<h1
+id="kalman-filter-altimeter-for-rockets-barometer--accelerometer-fusion-in-c">Kalman
+Filter Altimeter for Rockets: Barometer + Accelerometer Fusion in C</h1>
+<p>In November 2025 I was tasked with implementing the altitude
+estimation for AnTARES' first flight computer. It was quite a journey,
+and with this post I hope to share my experience and knowledge with the
+world.</p>
+<p>Back when I started on this project, I found sources like <a
+href="https://ntrs.nasa.gov/citations/19860003843"><em>Discovery of the
+Kalman Filter as a Practical Tool for Aerospace and Industry</em></a> by
+Leonard A. McGee and Stanley F. Schmidt (NASA, 1985), and many other
+demos. The paper, while an excellent and very detailed learning source,
+felt too meaty, and the other websites felt too vague and AI-generated.
+My goal is to offer something in between: very technical, to the point,
+and aimed at anyone trying to implement an altimeter.</p>
+<h2 id="why-kalman-and-context">Why Kalman and context:</h2>
+<p>The core strength of the filter is that it tries to model noise both
+from the sensors themselves and from the environment. In general, you
+always use at least one physics model to predict the state and one
+measurement to correct it.</p>
+<h3 id="specific-to-our-flight-computer">Specific to our flight
+computer:</h3>
+<p>We chose to fuse the accelerometer and the barometer, so
+environmental noise could come from, for example, pressure anomalies or
+gusts of wind. This set of sensors is enough: acceleration integrated to
+velocity serves as the physics model for the position, and the barometer
+reading converted to altitude serves as our measured altitude for
+correction.</p>
+<p>For our altimeter, only one thing matters: how high am I? So we only
+need to know the position along the Z axis, which greatly reduces the
+dimension of our model and with it the risk of bugs and noise. More
+specifically, we want to know this in the world frame, not in the
+rocket's body frame (that would translate to the number of meters
+traveled along the direction I was originally pointing). Our internal
+state vector could look like this: [height, velocity, acceleration
+bias], explained in more detail below.</p>
+<h2 id="barometer-to-altitude-conversion">Barometer to altitude
+conversion:</h2>
+<p>We chose a formula that calculates the average local sea level
+pressure based on the given altitude above sea level (ASL) and the
+ground temperature, and then uses it in the hope of getting a more
+accurate measured altitude.</p>
+<p>From here on I will explain using snippets from our actual code,
+written for an STM32 chip. All the initialization needs to do is measure
+the ground-level temperature and pressure, and use them together with
+the altitude ASL to calculate the local sea level pressure.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode C"><code class="sourceCode c"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co">// This code is run inside a freertos task and this is an extra guard to make sure pressure is valid before moving on.</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="cf">while</span> <span class="op">(</span>sensorData<span class="op">.</span>pressure <span class="op">&lt;</span> <span class="fl">50000.0</span><span class="bu">f</span> <span class="op">||</span> sensorData<span class="op">.</span>pressure <span class="op">&gt;</span> <span class="fl">150000.0</span><span class="bu">f</span> <span class="op">||</span> sensorData<span class="op">.</span>temp_baro <span class="op">&lt;</span> <span class="op">-</span><span class="fl">50.0</span><span class="bu">f</span> <span class="op">||</span> sensorData<span class="op">.</span>temp_baro <span class="op">&gt;</span> <span class="fl">100.0</span><span class="bu">f</span><span class="op">)</span> <span class="op">{</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    osDelay<span class="op">(</span><span class="dv">100</span><span class="op">);</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="co">// Average pressure and temperature over calibration window</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="dt">const</span> <span class="dt">int</span> NUM_CALIB_SAMPLES <span class="op">=</span> <span class="dv">20</span><span class="op">;</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="dt">float</span> total_pressure <span class="op">=</span> <span class="fl">0.0</span><span class="bu">f</span><span class="op">;</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="dt">float</span> total_temp <span class="op">=</span> <span class="fl">0.0</span><span class="bu">f</span><span class="op">;</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> <span class="op">(</span><span class="dt">int</span> i <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> i <span class="op">&lt;</span> NUM_CALIB_SAMPLES<span class="op">;</span> i<span class="op">++)</span> <span class="op">{</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    osDelay<span class="op">(</span><span class="dv">100</span><span class="op">);</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    taskENTER_CRITICAL<span class="op">();</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    total_pressure <span class="op">+=</span> sensorData<span class="op">.</span>pressure<span class="op">;</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    total_temp <span class="op">+=</span> sensorData<span class="op">.</span>temp_baro<span class="op">;</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>    taskEXIT_CRITICAL<span class="op">();</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a><span class="dt">float</span> avg_ground_pressure <span class="op">=</span> total_pressure <span class="op">/</span> <span class="op">(</span><span class="dt">float</span><span class="op">)</span>NUM_CALIB_SAMPLES<span class="op">;</span></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a><span class="dt">float</span> avg_ground_temp_c <span class="op">=</span> total_temp <span class="op">/</span> <span class="op">(</span><span class="dt">float</span><span class="op">)</span>NUM_CALIB_SAMPLES<span class="op">;</span></span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>groundTempC <span class="op">=</span> avg_ground_temp_c<span class="op">;</span></span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>seaLvlTempK <span class="op">=</span> baro_calculate_sea_level_temp_k<span class="op">(</span>groundTempC<span class="op">,</span> GROUND_ELEVATION_M<span class="op">);</span></span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>seaLvlPressure <span class="op">=</span> baro_calculate_sea_level_pressure<span class="op">(</span>avg_ground_pressure<span class="op">,</span> groundTempC<span class="op">,</span></span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a>                                                    seaLvlTempK<span class="op">);</span></span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a><span class="dt">float</span> baro_alt <span class="op">=</span> baro_calculate_altitude<span class="op">(</span></span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a>    sensorData<span class="op">.</span>pressure<span class="op">,</span></span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a>    seaLvlPressure<span class="op">,</span></span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a>    seaLvlTempK</span>
+<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a><span class="op">);</span></span>
+<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a>init_kalman<span class="op">(</span>baro_alt<span class="op">);</span></span></code></pre></div>
+<p>Our sea level temperature in Kelvin can be defined as the ground
+temperature in °C converted to Kelvin, plus the temperature change in
+Kelvin per meter times the given ASL. This is the linear temperature
+lapse rate from the International Standard Atmosphere (ISA), with L =
+0.0065 K/m in the troposphere.</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode C"><code class="sourceCode c"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="dt">float</span> celcius_to_kelvin<span class="op">(</span><span class="dt">float</span> temp_c<span class="op">){</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> temp_c <span class="op">+</span> <span class="fl">273.15</span><span class="bu">f</span><span class="op">;</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="dt">float</span> baro_calculate_sea_level_temp_k<span class="op">(</span><span class="dt">float</span> ground_temp_c<span class="op">,</span> <span class="dt">float</span> ground_elevation_m<span class="op">)</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> celcius_to_kelvin<span class="op">(</span>ground_temp_c<span class="op">)</span> <span class="op">+</span> BARO_LAPSE_RATE_K_PER_M <span class="op">*</span> ground_elevation_m<span class="op">;</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>The sea level pressure follows from the barometric formula (with a
+constant lapse rate), used to reduce the measured pressure to sea
+level.</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode C"><code class="sourceCode c"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="dt">float</span> baro_calculate_sea_level_pressure<span class="op">(</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> ground_pressure_pa<span class="op">,</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> ground_temp_c<span class="op">,</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> sea_level_temp_k<span class="op">)</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> ground_temp_k <span class="op">=</span> celcius_to_kelvin<span class="op">(</span>ground_temp_c<span class="op">);</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> ground_pressure_pa <span class="op">*</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>           powf<span class="op">(</span>sea_level_temp_k <span class="op">/</span> ground_temp_k<span class="op">,</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>                <span class="op">(</span>BARO_G <span class="op">*</span> BARO_M<span class="op">)</span> <span class="op">/</span> <span class="op">(</span>BARO_R <span class="op">*</span> BARO_LAPSE_RATE_K_PER_M<span class="op">));</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>The altitude is the same barometric formula solved for height, also
+known as the pressure altitude formula.</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode C"><code class="sourceCode c"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="dt">float</span> baro_calculate_altitude<span class="op">(</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> pressure_pa<span class="op">,</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> sea_level_pressure_pa<span class="op">,</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> sea_level_temp_k<span class="op">)</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(</span>pressure_pa <span class="op">&lt;=</span> <span class="fl">0.0</span><span class="bu">f</span> <span class="op">||</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>        sea_level_pressure_pa <span class="op">&lt;=</span> <span class="fl">0.0</span><span class="bu">f</span><span class="op">)</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="fl">0.0</span><span class="bu">f</span><span class="op">;</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> sea_level_temp_k <span class="op">/</span> BARO_LAPSE_RATE_K_PER_M <span class="op">*</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>           <span class="op">(</span><span class="fl">1.0</span><span class="bu">f</span> <span class="op">-</span> powf<span class="op">(</span>pressure_pa <span class="op">/</span> sea_level_pressure_pa<span class="op">,</span></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>                        <span class="op">(</span>BARO_R <span class="op">*</span> BARO_LAPSE_RATE_K_PER_M<span class="op">)</span> <span class="op">/</span> <span class="op">(</span>BARO_G <span class="op">*</span> BARO_M<span class="op">)));</span></span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>This is the standard barometric formula, but instead of the ISA
+standard-day values (101325 Pa, 15 °C) we use the sea-level pressure and
+temperature we derived from that day's measurements on the ground,
+giving us a model that is dynamically fitted to the environment.</p>
+<h2 id="acceleration-to-world-frame">Acceleration to world frame:</h2>
+<p>Standard IMUs like the BNO055, used in our first design, do not
+deliver world-frame acceleration vectors, only body-frame ones. Luckily
+they can also deliver something called quaternions (quats), which are
+basically our rotation relative to the world frame, calculated from
+gyroscope, accelerometer and magnetometer values. If you want to learn
+more about quats: <a
+href="https://www.youtube.com/watch?v=zjMuIxRvygQ">https://www.youtube.com/watch?v=zjMuIxRvygQ</a>.</p>
+<p>These quats can be used to rotate our raw acceleration into the world
+frame. To rotate the measured vector <strong>v</strong> we use the
+orientation quaternion <strong>q</strong>: <span
+class="math display">v&#39; = q \cdot v \cdot q^*</span></p>
+<h3 id="why-we-normalize-first">Why we normalize first:</h3>
+<p>This formula is only a pure rotation when q has length 1. If it
+doesn't, the result is also scaled by |q|². Rounding errors can make the
+quaternion drift slowly away from length 1, as it can be updated
+thousands of times during a flight. We want to avoid propagating errors
+into our filter, as they can only grow.</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode C"><code class="sourceCode c"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> rotate_vector_by_quat<span class="op">(</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> qw<span class="op">,</span> <span class="dt">float</span> qx<span class="op">,</span> <span class="dt">float</span> qy<span class="op">,</span> <span class="dt">float</span> qz<span class="op">,</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> vx<span class="op">,</span> <span class="dt">float</span> vy<span class="op">,</span> <span class="dt">float</span> vz<span class="op">,</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> <span class="op">*</span>rx<span class="op">,</span> <span class="dt">float</span> <span class="op">*</span>ry<span class="op">,</span> <span class="dt">float</span> <span class="op">*</span>rz</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="op">)</span> <span class="op">{</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> norm_sq <span class="op">=</span> qw <span class="op">*</span> qw <span class="op">+</span> qx <span class="op">*</span> qx <span class="op">+</span> qy <span class="op">*</span> qy <span class="op">+</span> qz <span class="op">*</span> qz<span class="op">;</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(</span>norm_sq <span class="op">&lt;</span> <span class="fl">1.0e-6</span><span class="bu">f</span><span class="op">)</span> <span class="op">{</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>        <span class="co">// This is a sanity check, a norm close to 0 means nonsense rotation.</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>        <span class="op">*</span>rx <span class="op">=</span> vx<span class="op">;</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>        <span class="op">*</span>ry <span class="op">=</span> vy<span class="op">;</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>        <span class="op">*</span>rz <span class="op">=</span> vz<span class="op">;</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span><span class="op">;</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> inv_norm <span class="op">=</span> <span class="fl">1.0</span><span class="bu">f</span> <span class="op">/</span> sqrtf<span class="op">(</span>norm_sq<span class="op">);</span></span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>    qw <span class="op">*=</span> inv_norm<span class="op">;</span></span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>    qx <span class="op">*=</span> inv_norm<span class="op">;</span></span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>    qy <span class="op">*=</span> inv_norm<span class="op">;</span></span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a>    qz <span class="op">*=</span> inv_norm<span class="op">;</span></span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> ix <span class="op">=</span>  qw <span class="op">*</span> vx <span class="op">+</span> qy <span class="op">*</span> vz <span class="op">-</span> qz <span class="op">*</span> vy<span class="op">;</span></span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> iy <span class="op">=</span>  qw <span class="op">*</span> vy <span class="op">+</span> qz <span class="op">*</span> vx <span class="op">-</span> qx <span class="op">*</span> vz<span class="op">;</span></span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> iz <span class="op">=</span>  qw <span class="op">*</span> vz <span class="op">+</span> qx <span class="op">*</span> vy <span class="op">-</span> qy <span class="op">*</span> vx<span class="op">;</span></span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> iw <span class="op">=</span> <span class="op">-</span>qx <span class="op">*</span> vx <span class="op">-</span> qy <span class="op">*</span> vy <span class="op">-</span> qz <span class="op">*</span> vz<span class="op">;</span></span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>rx <span class="op">=</span> ix <span class="op">*</span> qw <span class="op">-</span> iw <span class="op">*</span> qx <span class="op">-</span> iy <span class="op">*</span> qz <span class="op">+</span> iz <span class="op">*</span> qy<span class="op">;</span></span>
+<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>ry <span class="op">=</span> iy <span class="op">*</span> qw <span class="op">-</span> iw <span class="op">*</span> qy <span class="op">-</span> iz <span class="op">*</span> qx <span class="op">+</span> ix <span class="op">*</span> qz<span class="op">;</span></span>
+<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>rz <span class="op">=</span> iz <span class="op">*</span> qw <span class="op">-</span> iw <span class="op">*</span> qz <span class="op">-</span> ix <span class="op">*</span> qy <span class="op">+</span> iy <span class="op">*</span> qx<span class="op">;</span></span>
+<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<h2 id="the-actual-filter">The actual filter</h2>
+<p>Our filter tracks three numbers: the previously mentioned state,
+consisting of altitude, velocity and bias.</p>
+<p>Height and velocity are what we want to know. The bias is the
+constant offset of the accelerometer. If we ignored it, integrating it
+would make the height drift away.</p>
+<h3 id="p-q-and-r">P, Q and R</h3>
+<p>A Kalman filter stores how sure it is about its estimate. For this it
+uses three covariance matrices:</p>
+<p><strong>P</strong>: A 3 by 3 matrix (the state vector dimension)
+describing how certain we are about the current state. The diagonal
+holds the variance of each state component, and the other positions
+describe the covariance between two components. For example, P[0][1] is
+the covariance between height and velocity.</p>
+<p><strong>Q</strong>: How much we distrust our motion model. It
+captures the noise created by the environment and the errors coming from
+our functions. We set it as three variables, Q_pos, Q_vel and Q_bias,
+and tuned them with actual flight data.</p>
+<p><strong>R</strong>: The sensor noise, R_baro, also tuned with actual
+data (the first time with ground data only).</p>
+<p>The key idea: predictions make P grow, and measurements reduce P. The
+balance between Q and R decides whom the filter trusts more. A large R
+means it mostly follows the accelerometer. A large Q means it mostly
+follows the barometer.</p>
+<p>This can be seen as follows:</p>
+<ul>
+<li>Our barometer, the source of altitude, is very noisy (large R_baro)?
+→ rely more on the accelerometer.</li>
+<li>Our estimates show a lot of variance, for example because the
+accelerometer is fooled by vibrations (large Q)? → rely more on the
+barometer.</li>
+</ul>
+<h3 id="step-1-predict-accelerometer">Step 1: Predict
+(accelerometer)</h3>
+<p>Acceleration is integrated to velocity and then used to get the
+altitude, corrected by the acceleration bias measured on the ground.</p>
+<p><span class="math display">h = h + v\,\Delta t + \tfrac{1}{2}
+a\,\Delta t^2 \qquad v = v + a\,\Delta t \qquad b = b</span></p>
+<p>Written as a matrix, for state-transition convenience:</p>
+<p><span class="math display">F = \begin{bmatrix} 1 &amp; \Delta t &amp;
+-\tfrac{1}{2}\Delta t^2 \\ 0 &amp; 1 &amp; -\Delta t \\ 0 &amp; 0 &amp;
+1 \end{bmatrix}</span></p>
+<p>The uncertainty is updated with the covariance formula, and Q is
+added as the model's noise since the last update.</p>
+<p><span class="math display">P = F P F^T + Q\,\Delta t</span></p>
+<p><code>kalman_predict_covariance</code> is this product written out by
+hand. P is symmetric, so we only compute the upper triangle and mirror
+it. Long time steps are split into sub-steps of at most 20 ms, and gaps
+longer than 250 ms are rejected as stale.</p>
+<h3 id="step-2-update-barometer">Step 2: Update (barometer)</h3>
+<p>When a barometer reading comes in, we compare it with what the filter
+expected. The difference is the <strong>innovation</strong>:</p>
+<p><span class="math display">y = h_{baro} - h</span></p>
+<p>Next we compute how uncertain that difference is: the current
+variance of the altitude estimate plus the barometer noise.</p>
+<p><span class="math display">S = P_{00} + R</span></p>
+<p>From this follows the <strong>Kalman gain</strong>, one factor for
+each state:</p>
+<p><span class="math display">K = \frac{1}{S}\begin{bmatrix} P_{00} \\
+P_{10} \\ P_{20} \end{bmatrix}, \qquad x = x + K\,y</span></p>
+<p>This reads as: update each state component by its covariance with the
+altitude, divided by how uncertain we are about our measured altitude.
+Here you see what we mentioned earlier: if the measured altitude noise
+is smaller than the uncertainty of our filter, K will be larger and the
+update will be bigger.</p>
+<p>We also clamp the innovation to ±50 m, so a single bad barometer
+reading (for example a pressure spike during launch or ejection) doesn't
+mess up the filter too much.</p>
+<h3 id="updating-p-the-joseph-form">Updating P: the Joseph form</h3>
+<p>After an update, the uncertainty is reduced. The textbook formula is
+<span class="math inline">P = (I - KH)P</span>, but in 32-bit floats we
+don't want to risk bugs from rounding errors, so we use the longer
+Joseph form instead:</p>
+<p><span class="math display">P = (I - KH)\,P\,(I - KH)^T + K R
+K^T</span></p>
+<p>Here <span class="math inline">H = [1\ 0\ 0]</span>, because the
+barometer only measures height. This form always gives a valid
+(symmetric, positive semi-definite) covariance.</p>
+<h3 id="safety">Safety</h3>
+<p>After every predict and update, <code>kalman_state_is_finite()</code>
+checks that there are no NaNs, no infinities and no negative variances.
+If anything goes wrong, the filter marks itself unhealthy, and the
+deployment logic stops trusting its output.</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode C"><code class="sourceCode c"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="dt">static</span> KFParams normal_params <span class="op">=</span> <span class="op">{</span><span class="fl">0.05</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.8</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.1</span><span class="bu">f</span><span class="op">,</span> <span class="fl">2.0</span><span class="bu">f</span><span class="op">};</span> <span class="co">// Defaults</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="co">// runtime params</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="dt">static</span> <span class="dt">float</span> Q_pos<span class="op">;</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="dt">static</span> <span class="dt">float</span> Q_vel<span class="op">;</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="dt">static</span> <span class="dt">float</span> Q_bias<span class="op">;</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="dt">static</span> <span class="dt">float</span> R_baro<span class="op">;</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="co">// Initial state uncertainty (big at start) FIXED for now, maybe change later if test flight..</span></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a><span class="dt">static</span> <span class="dt">const</span> <span class="dt">float</span> P_init_pos  <span class="op">=</span> <span class="fl">100.0</span><span class="bu">f</span><span class="op">;</span></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="dt">static</span> <span class="dt">const</span> <span class="dt">float</span> P_init_vel  <span class="op">=</span>  <span class="fl">25.0</span><span class="bu">f</span><span class="op">;</span></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a><span class="dt">static</span> <span class="dt">const</span> <span class="dt">float</span> P_init_bias <span class="op">=</span>   <span class="fl">0.05</span><span class="bu">f</span><span class="op">;</span></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a><span class="dt">static</span> <span class="dt">const</span> <span class="dt">float</span> max_baro_correction <span class="op">=</span> <span class="fl">50.0</span><span class="bu">f</span><span class="op">;</span></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a><span class="dt">static</span> <span class="dt">const</span> <span class="dt">float</span> max_prediction_step <span class="op">=</span> <span class="fl">0.02</span><span class="bu">f</span><span class="op">;</span></span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a><span class="dt">static</span> <span class="dt">const</span> <span class="dt">float</span> max_prediction_interval <span class="op">=</span> <span class="fl">0.25</span><span class="bu">f</span><span class="op">;</span></span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a><span class="co">// State and covariance</span></span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a><span class="dt">static</span> <span class="dt">float</span> x<span class="op">[</span><span class="dv">3</span><span class="op">]</span> <span class="op">=</span> <span class="op">{</span><span class="fl">0.0</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.0</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.0</span><span class="bu">f</span><span class="op">};</span> <span class="co">// [height, velocity, bias]</span></span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a><span class="dt">static</span> <span class="dt">float</span> P<span class="op">[</span><span class="dv">3</span><span class="op">][</span><span class="dv">3</span><span class="op">]</span> <span class="op">=</span> <span class="op">{</span></span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span>P_init_pos<span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="dv">0</span><span class="op">},</span></span>
+<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span><span class="dv">0</span><span class="op">,</span> P_init_vel<span class="op">,</span> <span class="dv">0</span><span class="op">},</span></span>
+<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span><span class="dv">0</span><span class="op">,</span> <span class="dv">0</span><span class="op">,</span> P_init_bias<span class="op">}</span></span>
+<span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a><span class="op">};</span></span>
+<span id="cb6-24"><a href="#cb6-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-25"><a href="#cb6-25" aria-hidden="true" tabindex="-1"></a><span class="dt">static</span> <span class="dt">bool</span> filter_initialized <span class="op">=</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb6-26"><a href="#cb6-26" aria-hidden="true" tabindex="-1"></a><span class="dt">static</span> <span class="dt">bool</span> filter_healthy <span class="op">=</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb6-27"><a href="#cb6-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-28"><a href="#cb6-28" aria-hidden="true" tabindex="-1"></a><span class="dt">static</span> <span class="dt">bool</span> kalman_state_is_finite<span class="op">(</span><span class="dt">void</span><span class="op">)</span></span>
+<span id="cb6-29"><a href="#cb6-29" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb6-30"><a href="#cb6-30" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> <span class="op">(</span><span class="dt">int</span> row <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> row <span class="op">&lt;</span> <span class="dv">3</span><span class="op">;</span> row<span class="op">++)</span></span>
+<span id="cb6-31"><a href="#cb6-31" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb6-32"><a href="#cb6-32" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="op">(!</span>isfinite<span class="op">(</span>x<span class="op">[</span>row<span class="op">])</span> <span class="op">||</span> <span class="op">!</span>isfinite<span class="op">(</span>P<span class="op">[</span>row<span class="op">][</span>row<span class="op">])</span> <span class="op">||</span> P<span class="op">[</span>row<span class="op">][</span>row<span class="op">]</span> <span class="op">&lt;</span> <span class="fl">0.0</span><span class="bu">f</span><span class="op">)</span></span>
+<span id="cb6-33"><a href="#cb6-33" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb6-34"><a href="#cb6-34" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb6-35"><a href="#cb6-35" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb6-36"><a href="#cb6-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-37"><a href="#cb6-37" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> <span class="op">(</span><span class="dt">int</span> column <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> column <span class="op">&lt;</span> <span class="dv">3</span><span class="op">;</span> column<span class="op">++)</span></span>
+<span id="cb6-38"><a href="#cb6-38" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb6-39"><a href="#cb6-39" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="op">(!</span>isfinite<span class="op">(</span>P<span class="op">[</span>row<span class="op">][</span>column<span class="op">]))</span></span>
+<span id="cb6-40"><a href="#cb6-40" aria-hidden="true" tabindex="-1"></a>            <span class="op">{</span></span>
+<span id="cb6-41"><a href="#cb6-41" aria-hidden="true" tabindex="-1"></a>                <span class="cf">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb6-42"><a href="#cb6-42" aria-hidden="true" tabindex="-1"></a>            <span class="op">}</span></span>
+<span id="cb6-43"><a href="#cb6-43" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb6-44"><a href="#cb6-44" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb6-45"><a href="#cb6-45" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-46"><a href="#cb6-46" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="kw">true</span><span class="op">;</span></span>
+<span id="cb6-47"><a href="#cb6-47" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb6-48"><a href="#cb6-48" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-49"><a href="#cb6-49" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> kalman_set_params<span class="op">(</span>KFParams <span class="op">*</span>params<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb6-50"><a href="#cb6-50" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(</span>params <span class="op">==</span> NULL <span class="op">||</span></span>
+<span id="cb6-51"><a href="#cb6-51" aria-hidden="true" tabindex="-1"></a>        <span class="op">!</span>isfinite<span class="op">(</span>params<span class="op">-&gt;</span>Q_pos<span class="op">)</span> <span class="op">||</span> params<span class="op">-&gt;</span>Q_pos <span class="op">&lt;</span> <span class="fl">0.0</span><span class="bu">f</span> <span class="op">||</span></span>
+<span id="cb6-52"><a href="#cb6-52" aria-hidden="true" tabindex="-1"></a>        <span class="op">!</span>isfinite<span class="op">(</span>params<span class="op">-&gt;</span>Q_vel<span class="op">)</span> <span class="op">||</span> params<span class="op">-&gt;</span>Q_vel <span class="op">&lt;</span> <span class="fl">0.0</span><span class="bu">f</span> <span class="op">||</span></span>
+<span id="cb6-53"><a href="#cb6-53" aria-hidden="true" tabindex="-1"></a>        <span class="op">!</span>isfinite<span class="op">(</span>params<span class="op">-&gt;</span>Q_bias<span class="op">)</span> <span class="op">||</span> params<span class="op">-&gt;</span>Q_bias <span class="op">&lt;</span> <span class="fl">0.0</span><span class="bu">f</span> <span class="op">||</span></span>
+<span id="cb6-54"><a href="#cb6-54" aria-hidden="true" tabindex="-1"></a>        <span class="op">!</span>isfinite<span class="op">(</span>params<span class="op">-&gt;</span>R_baro<span class="op">)</span> <span class="op">||</span> params<span class="op">-&gt;</span>R_baro <span class="op">&lt;=</span> <span class="fl">0.0</span><span class="bu">f</span><span class="op">)</span></span>
+<span id="cb6-55"><a href="#cb6-55" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb6-56"><a href="#cb6-56" aria-hidden="true" tabindex="-1"></a>        filter_healthy <span class="op">=</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb6-57"><a href="#cb6-57" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span><span class="op">;</span></span>
+<span id="cb6-58"><a href="#cb6-58" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb6-59"><a href="#cb6-59" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-60"><a href="#cb6-60" aria-hidden="true" tabindex="-1"></a>    Q_pos  <span class="op">=</span> params<span class="op">-&gt;</span>Q_pos<span class="op">;</span></span>
+<span id="cb6-61"><a href="#cb6-61" aria-hidden="true" tabindex="-1"></a>    Q_vel  <span class="op">=</span> params<span class="op">-&gt;</span>Q_vel<span class="op">;</span></span>
+<span id="cb6-62"><a href="#cb6-62" aria-hidden="true" tabindex="-1"></a>    Q_bias <span class="op">=</span> params<span class="op">-&gt;</span>Q_bias<span class="op">;</span></span>
+<span id="cb6-63"><a href="#cb6-63" aria-hidden="true" tabindex="-1"></a>    R_baro <span class="op">=</span> params<span class="op">-&gt;</span>R_baro<span class="op">;</span></span>
+<span id="cb6-64"><a href="#cb6-64" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb6-65"><a href="#cb6-65" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-66"><a href="#cb6-66" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> kalman_init<span class="op">(</span><span class="dt">float</span> initial_altitude<span class="op">,</span> <span class="dt">float</span> initial_accel_bias<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb6-67"><a href="#cb6-67" aria-hidden="true" tabindex="-1"></a>    Q_pos  <span class="op">=</span> normal_params<span class="op">.</span>Q_pos<span class="op">;</span></span>
+<span id="cb6-68"><a href="#cb6-68" aria-hidden="true" tabindex="-1"></a>    Q_vel  <span class="op">=</span> normal_params<span class="op">.</span>Q_vel<span class="op">;</span></span>
+<span id="cb6-69"><a href="#cb6-69" aria-hidden="true" tabindex="-1"></a>    Q_bias <span class="op">=</span> normal_params<span class="op">.</span>Q_bias<span class="op">;</span></span>
+<span id="cb6-70"><a href="#cb6-70" aria-hidden="true" tabindex="-1"></a>    R_baro <span class="op">=</span> normal_params<span class="op">.</span>R_baro<span class="op">;</span></span>
+<span id="cb6-71"><a href="#cb6-71" aria-hidden="true" tabindex="-1"></a>    x<span class="op">[</span><span class="dv">0</span><span class="op">]</span> <span class="op">=</span> initial_altitude<span class="op">;</span>   <span class="co">// start at pad altitude</span></span>
+<span id="cb6-72"><a href="#cb6-72" aria-hidden="true" tabindex="-1"></a>    x<span class="op">[</span><span class="dv">1</span><span class="op">]</span> <span class="op">=</span> <span class="fl">0.0</span><span class="bu">f</span><span class="op">;</span></span>
+<span id="cb6-73"><a href="#cb6-73" aria-hidden="true" tabindex="-1"></a>    x<span class="op">[</span><span class="dv">2</span><span class="op">]</span> <span class="op">=</span> initial_accel_bias<span class="op">;</span>               <span class="co">// initial accel bias guess = 0</span></span>
+<span id="cb6-74"><a href="#cb6-74" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-75"><a href="#cb6-75" aria-hidden="true" tabindex="-1"></a>    <span class="co">// reset covariance</span></span>
+<span id="cb6-76"><a href="#cb6-76" aria-hidden="true" tabindex="-1"></a>    P<span class="op">[</span><span class="dv">0</span><span class="op">][</span><span class="dv">0</span><span class="op">]</span> <span class="op">=</span> P_init_pos<span class="op">;</span> P<span class="op">[</span><span class="dv">0</span><span class="op">][</span><span class="dv">1</span><span class="op">]</span> <span class="op">=</span> P<span class="op">[</span><span class="dv">0</span><span class="op">][</span><span class="dv">2</span><span class="op">]</span> <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb6-77"><a href="#cb6-77" aria-hidden="true" tabindex="-1"></a>    P<span class="op">[</span><span class="dv">1</span><span class="op">][</span><span class="dv">0</span><span class="op">]</span> <span class="op">=</span> P<span class="op">[</span><span class="dv">1</span><span class="op">][</span><span class="dv">2</span><span class="op">]</span> <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> P<span class="op">[</span><span class="dv">1</span><span class="op">][</span><span class="dv">1</span><span class="op">]</span> <span class="op">=</span> P_init_vel<span class="op">;</span></span>
+<span id="cb6-78"><a href="#cb6-78" aria-hidden="true" tabindex="-1"></a>    P<span class="op">[</span><span class="dv">2</span><span class="op">][</span><span class="dv">0</span><span class="op">]</span> <span class="op">=</span> P<span class="op">[</span><span class="dv">2</span><span class="op">][</span><span class="dv">1</span><span class="op">]</span> <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> P<span class="op">[</span><span class="dv">2</span><span class="op">][</span><span class="dv">2</span><span class="op">]</span> <span class="op">=</span> P_init_bias<span class="op">;</span></span>
+<span id="cb6-79"><a href="#cb6-79" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-80"><a href="#cb6-80" aria-hidden="true" tabindex="-1"></a>    filter_initialized <span class="op">=</span> <span class="kw">true</span><span class="op">;</span></span>
+<span id="cb6-81"><a href="#cb6-81" aria-hidden="true" tabindex="-1"></a>    filter_healthy <span class="op">=</span> isfinite<span class="op">(</span>initial_altitude<span class="op">)</span> <span class="op">&amp;&amp;</span></span>
+<span id="cb6-82"><a href="#cb6-82" aria-hidden="true" tabindex="-1"></a>                     isfinite<span class="op">(</span>initial_accel_bias<span class="op">)</span> <span class="op">&amp;&amp;</span></span>
+<span id="cb6-83"><a href="#cb6-83" aria-hidden="true" tabindex="-1"></a>                     kalman_state_is_finite<span class="op">();</span></span>
+<span id="cb6-84"><a href="#cb6-84" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb6-85"><a href="#cb6-85" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-86"><a href="#cb6-86" aria-hidden="true" tabindex="-1"></a><span class="dt">static</span> <span class="dt">void</span> kalman_predict_covariance<span class="op">(</span><span class="dt">float</span> dt<span class="op">)</span></span>
+<span id="cb6-87"><a href="#cb6-87" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb6-88"><a href="#cb6-88" aria-hidden="true" tabindex="-1"></a>    <span class="co">// Only read the required upper-triangle and diagonal elements</span></span>
+<span id="cb6-89"><a href="#cb6-89" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> P00 <span class="op">=</span> P<span class="op">[</span><span class="dv">0</span><span class="op">][</span><span class="dv">0</span><span class="op">],</span> P01 <span class="op">=</span> P<span class="op">[</span><span class="dv">0</span><span class="op">][</span><span class="dv">1</span><span class="op">],</span> P02 <span class="op">=</span> P<span class="op">[</span><span class="dv">0</span><span class="op">][</span><span class="dv">2</span><span class="op">];</span></span>
+<span id="cb6-90"><a href="#cb6-90" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> P11 <span class="op">=</span> P<span class="op">[</span><span class="dv">1</span><span class="op">][</span><span class="dv">1</span><span class="op">],</span> P12 <span class="op">=</span> P<span class="op">[</span><span class="dv">1</span><span class="op">][</span><span class="dv">2</span><span class="op">];</span></span>
+<span id="cb6-91"><a href="#cb6-91" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> P22 <span class="op">=</span> P<span class="op">[</span><span class="dv">2</span><span class="op">][</span><span class="dv">2</span><span class="op">];</span></span>
+<span id="cb6-92"><a href="#cb6-92" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-93"><a href="#cb6-93" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> dt2 <span class="op">=</span> dt <span class="op">*</span> dt<span class="op">;</span></span>
+<span id="cb6-94"><a href="#cb6-94" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> dt3 <span class="op">=</span> dt2 <span class="op">*</span> dt<span class="op">;</span></span>
+<span id="cb6-95"><a href="#cb6-95" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> dt4 <span class="op">=</span> dt2 <span class="op">*</span> dt2<span class="op">;</span></span>
+<span id="cb6-96"><a href="#cb6-96" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-97"><a href="#cb6-97" aria-hidden="true" tabindex="-1"></a>    P<span class="op">[</span><span class="dv">0</span><span class="op">][</span><span class="dv">0</span><span class="op">]</span> <span class="op">=</span> P00 <span class="op">+</span> <span class="fl">2.0</span><span class="bu">f</span><span class="op">*</span>dt<span class="op">*</span>P01 <span class="op">-</span> dt2<span class="op">*</span>P02 <span class="op">+</span> dt2<span class="op">*</span>P11 <span class="op">-</span> dt3<span class="op">*</span>P12 <span class="op">+</span> <span class="fl">0.25</span><span class="bu">f</span><span class="op">*</span>dt4<span class="op">*</span>P22 <span class="op">+</span> Q_pos<span class="op">*</span>dt<span class="op">;</span></span>
+<span id="cb6-98"><a href="#cb6-98" aria-hidden="true" tabindex="-1"></a>    P<span class="op">[</span><span class="dv">0</span><span class="op">][</span><span class="dv">1</span><span class="op">]</span> <span class="op">=</span> P01 <span class="op">+</span> dt<span class="op">*</span>P11 <span class="op">-</span> <span class="fl">0.5</span><span class="bu">f</span><span class="op">*</span>dt2<span class="op">*</span>P12 <span class="op">-</span> dt<span class="op">*</span>P02 <span class="op">-</span> dt2<span class="op">*</span>P12 <span class="op">+</span> <span class="fl">0.5</span><span class="bu">f</span><span class="op">*</span>dt3<span class="op">*</span>P22<span class="op">;</span></span>
+<span id="cb6-99"><a href="#cb6-99" aria-hidden="true" tabindex="-1"></a>    P<span class="op">[</span><span class="dv">0</span><span class="op">][</span><span class="dv">2</span><span class="op">]</span> <span class="op">=</span> P02 <span class="op">+</span> dt<span class="op">*</span>P12 <span class="op">-</span> <span class="fl">0.5</span><span class="bu">f</span><span class="op">*</span>dt2<span class="op">*</span>P22<span class="op">;</span></span>
+<span id="cb6-100"><a href="#cb6-100" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-101"><a href="#cb6-101" aria-hidden="true" tabindex="-1"></a>    P<span class="op">[</span><span class="dv">1</span><span class="op">][</span><span class="dv">0</span><span class="op">]</span> <span class="op">=</span> P<span class="op">[</span><span class="dv">0</span><span class="op">][</span><span class="dv">1</span><span class="op">];</span></span>
+<span id="cb6-102"><a href="#cb6-102" aria-hidden="true" tabindex="-1"></a>    P<span class="op">[</span><span class="dv">1</span><span class="op">][</span><span class="dv">1</span><span class="op">]</span> <span class="op">=</span> P11 <span class="op">-</span> <span class="fl">2.0</span><span class="bu">f</span><span class="op">*</span>dt<span class="op">*</span>P12 <span class="op">+</span> dt2<span class="op">*</span>P22 <span class="op">+</span> Q_vel<span class="op">*</span>dt<span class="op">;</span></span>
+<span id="cb6-103"><a href="#cb6-103" aria-hidden="true" tabindex="-1"></a>    P<span class="op">[</span><span class="dv">1</span><span class="op">][</span><span class="dv">2</span><span class="op">]</span> <span class="op">=</span> P12 <span class="op">-</span> dt<span class="op">*</span>P22<span class="op">;</span></span>
+<span id="cb6-104"><a href="#cb6-104" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-105"><a href="#cb6-105" aria-hidden="true" tabindex="-1"></a>    P<span class="op">[</span><span class="dv">2</span><span class="op">][</span><span class="dv">0</span><span class="op">]</span> <span class="op">=</span> P<span class="op">[</span><span class="dv">0</span><span class="op">][</span><span class="dv">2</span><span class="op">];</span></span>
+<span id="cb6-106"><a href="#cb6-106" aria-hidden="true" tabindex="-1"></a>    P<span class="op">[</span><span class="dv">2</span><span class="op">][</span><span class="dv">1</span><span class="op">]</span> <span class="op">=</span> P<span class="op">[</span><span class="dv">1</span><span class="op">][</span><span class="dv">2</span><span class="op">];</span></span>
+<span id="cb6-107"><a href="#cb6-107" aria-hidden="true" tabindex="-1"></a>    P<span class="op">[</span><span class="dv">2</span><span class="op">][</span><span class="dv">2</span><span class="op">]</span> <span class="op">=</span> P22 <span class="op">+</span> Q_bias<span class="op">*</span>dt<span class="op">;</span></span>
+<span id="cb6-108"><a href="#cb6-108" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb6-109"><a href="#cb6-109" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-110"><a href="#cb6-110" aria-hidden="true" tabindex="-1"></a><span class="dt">bool</span> kalman_update_baro<span class="op">(</span><span class="dt">float</span> baro_altitude<span class="op">)</span></span>
+<span id="cb6-111"><a href="#cb6-111" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb6-112"><a href="#cb6-112" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(!</span>filter_initialized <span class="op">||</span> <span class="op">!</span>filter_healthy <span class="op">||</span> <span class="op">!</span>isfinite<span class="op">(</span>baro_altitude<span class="op">))</span></span>
+<span id="cb6-113"><a href="#cb6-113" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb6-114"><a href="#cb6-114" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb6-115"><a href="#cb6-115" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb6-116"><a href="#cb6-116" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-117"><a href="#cb6-117" aria-hidden="true" tabindex="-1"></a>    <span class="co">// Innovation</span></span>
+<span id="cb6-118"><a href="#cb6-118" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> y <span class="op">=</span> baro_altitude <span class="op">-</span> x<span class="op">[</span><span class="dv">0</span><span class="op">];</span></span>
+<span id="cb6-119"><a href="#cb6-119" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-120"><a href="#cb6-120" aria-hidden="true" tabindex="-1"></a>    <span class="co">// Limit max baro update</span></span>
+<span id="cb6-121"><a href="#cb6-121" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(</span>y <span class="op">&gt;</span> max_baro_correction<span class="op">)</span></span>
+<span id="cb6-122"><a href="#cb6-122" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb6-123"><a href="#cb6-123" aria-hidden="true" tabindex="-1"></a>        y <span class="op">=</span> max_baro_correction<span class="op">;</span></span>
+<span id="cb6-124"><a href="#cb6-124" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb6-125"><a href="#cb6-125" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span> <span class="cf">if</span> <span class="op">(</span>y <span class="op">&lt;</span> <span class="op">-</span>max_baro_correction<span class="op">)</span></span>
+<span id="cb6-126"><a href="#cb6-126" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb6-127"><a href="#cb6-127" aria-hidden="true" tabindex="-1"></a>        y <span class="op">=</span> <span class="op">-</span>max_baro_correction<span class="op">;</span></span>
+<span id="cb6-128"><a href="#cb6-128" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb6-129"><a href="#cb6-129" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-130"><a href="#cb6-130" aria-hidden="true" tabindex="-1"></a>    <span class="co">// Innovation covariance</span></span>
+<span id="cb6-131"><a href="#cb6-131" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> S <span class="op">=</span> P<span class="op">[</span><span class="dv">0</span><span class="op">][</span><span class="dv">0</span><span class="op">]</span> <span class="op">+</span> R_baro<span class="op">;</span></span>
+<span id="cb6-132"><a href="#cb6-132" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-133"><a href="#cb6-133" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(!</span>isfinite<span class="op">(</span>S<span class="op">)</span> <span class="op">||</span> S <span class="op">&lt;=</span> <span class="fl">1.0e-6</span><span class="bu">f</span><span class="op">)</span></span>
+<span id="cb6-134"><a href="#cb6-134" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb6-135"><a href="#cb6-135" aria-hidden="true" tabindex="-1"></a>        filter_healthy <span class="op">=</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb6-136"><a href="#cb6-136" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb6-137"><a href="#cb6-137" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb6-138"><a href="#cb6-138" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-139"><a href="#cb6-139" aria-hidden="true" tabindex="-1"></a>    <span class="co">// Kalman gains</span></span>
+<span id="cb6-140"><a href="#cb6-140" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> K0 <span class="op">=</span> P<span class="op">[</span><span class="dv">0</span><span class="op">][</span><span class="dv">0</span><span class="op">]</span> <span class="op">/</span> S<span class="op">;</span></span>
+<span id="cb6-141"><a href="#cb6-141" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> K1 <span class="op">=</span> P<span class="op">[</span><span class="dv">1</span><span class="op">][</span><span class="dv">0</span><span class="op">]</span> <span class="op">/</span> S<span class="op">;</span></span>
+<span id="cb6-142"><a href="#cb6-142" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> K2 <span class="op">=</span> P<span class="op">[</span><span class="dv">2</span><span class="op">][</span><span class="dv">0</span><span class="op">]</span> <span class="op">/</span> S<span class="op">;</span></span>
+<span id="cb6-143"><a href="#cb6-143" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-144"><a href="#cb6-144" aria-hidden="true" tabindex="-1"></a>    <span class="co">// State update</span></span>
+<span id="cb6-145"><a href="#cb6-145" aria-hidden="true" tabindex="-1"></a>    x<span class="op">[</span><span class="dv">0</span><span class="op">]</span> <span class="op">+=</span> K0 <span class="op">*</span> y<span class="op">;</span></span>
+<span id="cb6-146"><a href="#cb6-146" aria-hidden="true" tabindex="-1"></a>    x<span class="op">[</span><span class="dv">1</span><span class="op">]</span> <span class="op">+=</span> K1 <span class="op">*</span> y<span class="op">;</span></span>
+<span id="cb6-147"><a href="#cb6-147" aria-hidden="true" tabindex="-1"></a>    x<span class="op">[</span><span class="dv">2</span><span class="op">]</span> <span class="op">+=</span> K2 <span class="op">*</span> y<span class="op">;</span></span>
+<span id="cb6-148"><a href="#cb6-148" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-149"><a href="#cb6-149" aria-hidden="true" tabindex="-1"></a>    <span class="co">// Joseph form keeps covariance positive semidefinite in float arithmetic.</span></span>
+<span id="cb6-150"><a href="#cb6-150" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> P00 <span class="op">=</span> P<span class="op">[</span><span class="dv">0</span><span class="op">][</span><span class="dv">0</span><span class="op">],</span> P01 <span class="op">=</span> P<span class="op">[</span><span class="dv">0</span><span class="op">][</span><span class="dv">1</span><span class="op">],</span> P02 <span class="op">=</span> P<span class="op">[</span><span class="dv">0</span><span class="op">][</span><span class="dv">2</span><span class="op">];</span></span>
+<span id="cb6-151"><a href="#cb6-151" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> P11 <span class="op">=</span> P<span class="op">[</span><span class="dv">1</span><span class="op">][</span><span class="dv">1</span><span class="op">],</span> P12 <span class="op">=</span> P<span class="op">[</span><span class="dv">1</span><span class="op">][</span><span class="dv">2</span><span class="op">],</span> P22 <span class="op">=</span> P<span class="op">[</span><span class="dv">2</span><span class="op">][</span><span class="dv">2</span><span class="op">];</span></span>
+<span id="cb6-152"><a href="#cb6-152" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> innovation_variance <span class="op">=</span> P00 <span class="op">+</span> R_baro<span class="op">;</span></span>
+<span id="cb6-153"><a href="#cb6-153" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> one_minus_K0 <span class="op">=</span> <span class="fl">1.0</span><span class="bu">f</span> <span class="op">-</span> K0<span class="op">;</span></span>
+<span id="cb6-154"><a href="#cb6-154" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-155"><a href="#cb6-155" aria-hidden="true" tabindex="-1"></a>    P<span class="op">[</span><span class="dv">0</span><span class="op">][</span><span class="dv">0</span><span class="op">]</span> <span class="op">=</span> one_minus_K0 <span class="op">*</span> one_minus_K0 <span class="op">*</span> P00 <span class="op">+</span> K0 <span class="op">*</span> K0 <span class="op">*</span> R_baro<span class="op">;</span></span>
+<span id="cb6-156"><a href="#cb6-156" aria-hidden="true" tabindex="-1"></a>    P<span class="op">[</span><span class="dv">0</span><span class="op">][</span><span class="dv">1</span><span class="op">]</span> <span class="op">=</span> one_minus_K0 <span class="op">*</span> <span class="op">(</span>P01 <span class="op">-</span> K1 <span class="op">*</span> P00<span class="op">)</span> <span class="op">+</span> K0 <span class="op">*</span> K1 <span class="op">*</span> R_baro<span class="op">;</span></span>
+<span id="cb6-157"><a href="#cb6-157" aria-hidden="true" tabindex="-1"></a>    P<span class="op">[</span><span class="dv">0</span><span class="op">][</span><span class="dv">2</span><span class="op">]</span> <span class="op">=</span> one_minus_K0 <span class="op">*</span> <span class="op">(</span>P02 <span class="op">-</span> K2 <span class="op">*</span> P00<span class="op">)</span> <span class="op">+</span> K0 <span class="op">*</span> K2 <span class="op">*</span> R_baro<span class="op">;</span></span>
+<span id="cb6-158"><a href="#cb6-158" aria-hidden="true" tabindex="-1"></a>    P<span class="op">[</span><span class="dv">1</span><span class="op">][</span><span class="dv">1</span><span class="op">]</span> <span class="op">=</span> P11 <span class="op">-</span> <span class="fl">2.0</span><span class="bu">f</span> <span class="op">*</span> K1 <span class="op">*</span> P01 <span class="op">+</span> K1 <span class="op">*</span> K1 <span class="op">*</span> innovation_variance<span class="op">;</span></span>
+<span id="cb6-159"><a href="#cb6-159" aria-hidden="true" tabindex="-1"></a>    P<span class="op">[</span><span class="dv">1</span><span class="op">][</span><span class="dv">2</span><span class="op">]</span> <span class="op">=</span> P12 <span class="op">-</span> K1 <span class="op">*</span> P02 <span class="op">-</span> K2 <span class="op">*</span> P01 <span class="op">+</span> K1 <span class="op">*</span> K2 <span class="op">*</span> innovation_variance<span class="op">;</span></span>
+<span id="cb6-160"><a href="#cb6-160" aria-hidden="true" tabindex="-1"></a>    P<span class="op">[</span><span class="dv">2</span><span class="op">][</span><span class="dv">2</span><span class="op">]</span> <span class="op">=</span> P22 <span class="op">-</span> <span class="fl">2.0</span><span class="bu">f</span> <span class="op">*</span> K2 <span class="op">*</span> P02 <span class="op">+</span> K2 <span class="op">*</span> K2 <span class="op">*</span> innovation_variance<span class="op">;</span></span>
+<span id="cb6-161"><a href="#cb6-161" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-162"><a href="#cb6-162" aria-hidden="true" tabindex="-1"></a>    <span class="co">// Covariance symmetry</span></span>
+<span id="cb6-163"><a href="#cb6-163" aria-hidden="true" tabindex="-1"></a>    P<span class="op">[</span><span class="dv">1</span><span class="op">][</span><span class="dv">0</span><span class="op">]</span> <span class="op">=</span> P<span class="op">[</span><span class="dv">0</span><span class="op">][</span><span class="dv">1</span><span class="op">];</span></span>
+<span id="cb6-164"><a href="#cb6-164" aria-hidden="true" tabindex="-1"></a>    P<span class="op">[</span><span class="dv">2</span><span class="op">][</span><span class="dv">0</span><span class="op">]</span> <span class="op">=</span> P<span class="op">[</span><span class="dv">0</span><span class="op">][</span><span class="dv">2</span><span class="op">];</span></span>
+<span id="cb6-165"><a href="#cb6-165" aria-hidden="true" tabindex="-1"></a>    P<span class="op">[</span><span class="dv">2</span><span class="op">][</span><span class="dv">1</span><span class="op">]</span> <span class="op">=</span> P<span class="op">[</span><span class="dv">1</span><span class="op">][</span><span class="dv">2</span><span class="op">];</span></span>
+<span id="cb6-166"><a href="#cb6-166" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-167"><a href="#cb6-167" aria-hidden="true" tabindex="-1"></a>    filter_healthy <span class="op">=</span> kalman_state_is_finite<span class="op">();</span></span>
+<span id="cb6-168"><a href="#cb6-168" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> filter_healthy<span class="op">;</span></span>
+<span id="cb6-169"><a href="#cb6-169" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb6-170"><a href="#cb6-170" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-171"><a href="#cb6-171" aria-hidden="true" tabindex="-1"></a><span class="dt">bool</span> kalman_predict<span class="op">(</span><span class="dt">float</span> accel_vertical<span class="op">,</span></span>
+<span id="cb6-172"><a href="#cb6-172" aria-hidden="true" tabindex="-1"></a>                    <span class="dt">float</span> dt<span class="op">)</span></span>
+<span id="cb6-173"><a href="#cb6-173" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb6-174"><a href="#cb6-174" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(!</span>filter_initialized <span class="op">||</span> <span class="op">!</span>filter_healthy <span class="op">||</span></span>
+<span id="cb6-175"><a href="#cb6-175" aria-hidden="true" tabindex="-1"></a>        <span class="op">!</span>isfinite<span class="op">(</span>accel_vertical<span class="op">)</span> <span class="op">||</span> <span class="op">!</span>isfinite<span class="op">(</span>dt<span class="op">)</span> <span class="op">||</span></span>
+<span id="cb6-176"><a href="#cb6-176" aria-hidden="true" tabindex="-1"></a>        dt <span class="op">&lt;=</span> <span class="fl">0.0</span><span class="bu">f</span> <span class="op">||</span> dt <span class="op">&gt;</span> max_prediction_interval<span class="op">)</span></span>
+<span id="cb6-177"><a href="#cb6-177" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb6-178"><a href="#cb6-178" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb6-179"><a href="#cb6-179" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb6-180"><a href="#cb6-180" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-181"><a href="#cb6-181" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> a <span class="op">=</span> accel_vertical <span class="op">-</span> x<span class="op">[</span><span class="dv">2</span><span class="op">];</span></span>
+<span id="cb6-182"><a href="#cb6-182" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-183"><a href="#cb6-183" aria-hidden="true" tabindex="-1"></a>    <span class="cf">while</span> <span class="op">(</span>dt <span class="op">&gt;</span> <span class="fl">0.0</span><span class="bu">f</span><span class="op">)</span></span>
+<span id="cb6-184"><a href="#cb6-184" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb6-185"><a href="#cb6-185" aria-hidden="true" tabindex="-1"></a>        <span class="dt">float</span> step <span class="op">=</span> fminf<span class="op">(</span>dt<span class="op">,</span> max_prediction_step<span class="op">);</span></span>
+<span id="cb6-186"><a href="#cb6-186" aria-hidden="true" tabindex="-1"></a>        x<span class="op">[</span><span class="dv">0</span><span class="op">]</span> <span class="op">+=</span> x<span class="op">[</span><span class="dv">1</span><span class="op">]</span> <span class="op">*</span> step <span class="op">+</span> <span class="fl">0.5</span><span class="bu">f</span> <span class="op">*</span> a <span class="op">*</span> step <span class="op">*</span> step<span class="op">;</span></span>
+<span id="cb6-187"><a href="#cb6-187" aria-hidden="true" tabindex="-1"></a>        x<span class="op">[</span><span class="dv">1</span><span class="op">]</span> <span class="op">+=</span> a <span class="op">*</span> step<span class="op">;</span></span>
+<span id="cb6-188"><a href="#cb6-188" aria-hidden="true" tabindex="-1"></a>        kalman_predict_covariance<span class="op">(</span>step<span class="op">);</span></span>
+<span id="cb6-189"><a href="#cb6-189" aria-hidden="true" tabindex="-1"></a>        dt <span class="op">-=</span> step<span class="op">;</span></span>
+<span id="cb6-190"><a href="#cb6-190" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb6-191"><a href="#cb6-191" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-192"><a href="#cb6-192" aria-hidden="true" tabindex="-1"></a>    filter_healthy <span class="op">=</span> kalman_state_is_finite<span class="op">();</span></span>
+<span id="cb6-193"><a href="#cb6-193" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> filter_healthy<span class="op">;</span></span>
+<span id="cb6-194"><a href="#cb6-194" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb6-195"><a href="#cb6-195" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-196"><a href="#cb6-196" aria-hidden="true" tabindex="-1"></a>KFState kalman_get_state<span class="op">(</span><span class="dt">void</span><span class="op">)</span> <span class="op">{</span></span>
+<span id="cb6-197"><a href="#cb6-197" aria-hidden="true" tabindex="-1"></a>    KFState state<span class="op">;</span></span>
+<span id="cb6-198"><a href="#cb6-198" aria-hidden="true" tabindex="-1"></a>    state<span class="op">.</span>height <span class="op">=</span> x<span class="op">[</span><span class="dv">0</span><span class="op">];</span></span>
+<span id="cb6-199"><a href="#cb6-199" aria-hidden="true" tabindex="-1"></a>    state<span class="op">.</span>velocity <span class="op">=</span> x<span class="op">[</span><span class="dv">1</span><span class="op">];</span></span>
+<span id="cb6-200"><a href="#cb6-200" aria-hidden="true" tabindex="-1"></a>    state<span class="op">.</span>accel_bias <span class="op">=</span> x<span class="op">[</span><span class="dv">2</span><span class="op">];</span></span>
+<span id="cb6-201"><a href="#cb6-201" aria-hidden="true" tabindex="-1"></a>    state<span class="op">.</span>timestamp <span class="op">=</span> HAL_GetTick<span class="op">();</span></span>
+<span id="cb6-202"><a href="#cb6-202" aria-hidden="true" tabindex="-1"></a>    state<span class="op">.</span>valid <span class="op">=</span> filter_initialized <span class="op">&amp;&amp;</span> filter_healthy<span class="op">;</span></span>
+<span id="cb6-203"><a href="#cb6-203" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> state<span class="op">;</span></span>
+<span id="cb6-204"><a href="#cb6-204" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb6-205"><a href="#cb6-205" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-206"><a href="#cb6-206" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> kalman_apogee_reset<span class="op">(</span>KFApogeeDetector <span class="op">*</span>detector<span class="op">,</span> <span class="dt">const</span> KFState <span class="op">*</span>state<span class="op">)</span></span>
+<span id="cb6-207"><a href="#cb6-207" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb6-208"><a href="#cb6-208" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(</span>detector <span class="op">==</span> NULL<span class="op">)</span></span>
+<span id="cb6-209"><a href="#cb6-209" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb6-210"><a href="#cb6-210" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span><span class="op">;</span></span>
+<span id="cb6-211"><a href="#cb6-211" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb6-212"><a href="#cb6-212" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-213"><a href="#cb6-213" aria-hidden="true" tabindex="-1"></a>    <span class="dt">bool</span> state_is_valid <span class="op">=</span> state <span class="op">!=</span> NULL <span class="op">&amp;&amp;</span></span>
+<span id="cb6-214"><a href="#cb6-214" aria-hidden="true" tabindex="-1"></a>                          state<span class="op">-&gt;</span>valid <span class="op">&amp;&amp;</span></span>
+<span id="cb6-215"><a href="#cb6-215" aria-hidden="true" tabindex="-1"></a>                          isfinite<span class="op">(</span>state<span class="op">-&gt;</span>height<span class="op">)</span> <span class="op">&amp;&amp;</span></span>
+<span id="cb6-216"><a href="#cb6-216" aria-hidden="true" tabindex="-1"></a>                          isfinite<span class="op">(</span>state<span class="op">-&gt;</span>velocity<span class="op">);</span></span>
+<span id="cb6-217"><a href="#cb6-217" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-218"><a href="#cb6-218" aria-hidden="true" tabindex="-1"></a>    detector<span class="op">-&gt;</span>peak_height <span class="op">=</span> state_is_valid</span>
+<span id="cb6-219"><a href="#cb6-219" aria-hidden="true" tabindex="-1"></a>        <span class="op">?</span> state<span class="op">-&gt;</span>height</span>
+<span id="cb6-220"><a href="#cb6-220" aria-hidden="true" tabindex="-1"></a>        <span class="op">:</span> <span class="fl">0.0</span><span class="bu">f</span><span class="op">;</span></span>
+<span id="cb6-221"><a href="#cb6-221" aria-hidden="true" tabindex="-1"></a>    detector<span class="op">-&gt;</span>last_sample_timestamp <span class="op">=</span> state_is_valid <span class="op">?</span> state<span class="op">-&gt;</span>timestamp <span class="op">:</span> <span class="dv">0</span><span class="bu">U</span><span class="op">;</span></span>
+<span id="cb6-222"><a href="#cb6-222" aria-hidden="true" tabindex="-1"></a>    detector<span class="op">-&gt;</span>confirmation_start_timestamp <span class="op">=</span> <span class="dv">0</span><span class="bu">U</span><span class="op">;</span></span>
+<span id="cb6-223"><a href="#cb6-223" aria-hidden="true" tabindex="-1"></a>    detector<span class="op">-&gt;</span>initialized <span class="op">=</span> state_is_valid<span class="op">;</span></span>
+<span id="cb6-224"><a href="#cb6-224" aria-hidden="true" tabindex="-1"></a>    detector<span class="op">-&gt;</span>confirming <span class="op">=</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb6-225"><a href="#cb6-225" aria-hidden="true" tabindex="-1"></a>    detector<span class="op">-&gt;</span>triggered <span class="op">=</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb6-226"><a href="#cb6-226" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb6-227"><a href="#cb6-227" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-228"><a href="#cb6-228" aria-hidden="true" tabindex="-1"></a><span class="dt">bool</span> kalman_apogee_update<span class="op">(</span>KFApogeeDetector <span class="op">*</span>detector<span class="op">,</span> <span class="dt">const</span> KFState <span class="op">*</span>state<span class="op">)</span></span>
+<span id="cb6-229"><a href="#cb6-229" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb6-230"><a href="#cb6-230" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(</span>detector <span class="op">==</span> NULL <span class="op">||</span> state <span class="op">==</span> NULL <span class="op">||</span> detector<span class="op">-&gt;</span>triggered<span class="op">)</span></span>
+<span id="cb6-231"><a href="#cb6-231" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb6-232"><a href="#cb6-232" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> detector <span class="op">!=</span> NULL <span class="op">&amp;&amp;</span> detector<span class="op">-&gt;</span>triggered<span class="op">;</span></span>
+<span id="cb6-233"><a href="#cb6-233" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb6-234"><a href="#cb6-234" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-235"><a href="#cb6-235" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(!</span>state<span class="op">-&gt;</span>valid <span class="op">||</span> <span class="op">!</span>isfinite<span class="op">(</span>state<span class="op">-&gt;</span>height<span class="op">)</span> <span class="op">||</span> <span class="op">!</span>isfinite<span class="op">(</span>state<span class="op">-&gt;</span>velocity<span class="op">)</span> <span class="op">||</span></span>
+<span id="cb6-236"><a href="#cb6-236" aria-hidden="true" tabindex="-1"></a>        <span class="op">(</span>state<span class="op">-&gt;</span>timestamp <span class="op">-</span> state<span class="op">-&gt;</span>last_baro_timestamp<span class="op">)</span> <span class="op">&gt;</span> KALMAN_APOGEE_MAX_BARO_AGE_MS<span class="op">)</span></span>
+<span id="cb6-237"><a href="#cb6-237" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb6-238"><a href="#cb6-238" aria-hidden="true" tabindex="-1"></a>        detector<span class="op">-&gt;</span>confirming <span class="op">=</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb6-239"><a href="#cb6-239" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb6-240"><a href="#cb6-240" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb6-241"><a href="#cb6-241" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-242"><a href="#cb6-242" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(!</span>detector<span class="op">-&gt;</span>initialized<span class="op">)</span></span>
+<span id="cb6-243"><a href="#cb6-243" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb6-244"><a href="#cb6-244" aria-hidden="true" tabindex="-1"></a>        kalman_apogee_reset<span class="op">(</span>detector<span class="op">,</span> state<span class="op">);</span></span>
+<span id="cb6-245"><a href="#cb6-245" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb6-246"><a href="#cb6-246" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb6-247"><a href="#cb6-247" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-248"><a href="#cb6-248" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(</span>state<span class="op">-&gt;</span>timestamp <span class="op">==</span> detector<span class="op">-&gt;</span>last_sample_timestamp<span class="op">)</span></span>
+<span id="cb6-249"><a href="#cb6-249" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb6-250"><a href="#cb6-250" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb6-251"><a href="#cb6-251" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb6-252"><a href="#cb6-252" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-253"><a href="#cb6-253" aria-hidden="true" tabindex="-1"></a>    <span class="dt">uint32_t</span> sample_gap <span class="op">=</span> state<span class="op">-&gt;</span>timestamp <span class="op">-</span> detector<span class="op">-&gt;</span>last_sample_timestamp<span class="op">;</span></span>
+<span id="cb6-254"><a href="#cb6-254" aria-hidden="true" tabindex="-1"></a>    detector<span class="op">-&gt;</span>last_sample_timestamp <span class="op">=</span> state<span class="op">-&gt;</span>timestamp<span class="op">;</span></span>
+<span id="cb6-255"><a href="#cb6-255" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(</span>sample_gap <span class="op">&gt;</span> KALMAN_APOGEE_MAX_SAMPLE_GAP_MS<span class="op">)</span></span>
+<span id="cb6-256"><a href="#cb6-256" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb6-257"><a href="#cb6-257" aria-hidden="true" tabindex="-1"></a>        detector<span class="op">-&gt;</span>confirming <span class="op">=</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb6-258"><a href="#cb6-258" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb6-259"><a href="#cb6-259" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-260"><a href="#cb6-260" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(</span>state<span class="op">-&gt;</span>height <span class="op">&gt;</span> detector<span class="op">-&gt;</span>peak_height<span class="op">)</span></span>
+<span id="cb6-261"><a href="#cb6-261" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb6-262"><a href="#cb6-262" aria-hidden="true" tabindex="-1"></a>        detector<span class="op">-&gt;</span>peak_height <span class="op">=</span> state<span class="op">-&gt;</span>height<span class="op">;</span></span>
+<span id="cb6-263"><a href="#cb6-263" aria-hidden="true" tabindex="-1"></a>        detector<span class="op">-&gt;</span>confirming <span class="op">=</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb6-264"><a href="#cb6-264" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb6-265"><a href="#cb6-265" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb6-266"><a href="#cb6-266" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-267"><a href="#cb6-267" aria-hidden="true" tabindex="-1"></a>    <span class="dt">bool</span> altitude_dropped <span class="op">=</span></span>
+<span id="cb6-268"><a href="#cb6-268" aria-hidden="true" tabindex="-1"></a>        <span class="op">(</span>detector<span class="op">-&gt;</span>peak_height <span class="op">-</span> state<span class="op">-&gt;</span>height<span class="op">)</span> <span class="op">&gt;=</span> KALMAN_APOGEE_MIN_DROP_M<span class="op">;</span></span>
+<span id="cb6-269"><a href="#cb6-269" aria-hidden="true" tabindex="-1"></a>    <span class="dt">bool</span> velocity_falling <span class="op">=</span></span>
+<span id="cb6-270"><a href="#cb6-270" aria-hidden="true" tabindex="-1"></a>        state<span class="op">-&gt;</span>velocity <span class="op">&lt;=</span> KALMAN_APOGEE_MAX_VELOCITY_MPS<span class="op">;</span></span>
+<span id="cb6-271"><a href="#cb6-271" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-272"><a href="#cb6-272" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(!</span>altitude_dropped <span class="op">||</span> <span class="op">!</span>velocity_falling<span class="op">)</span></span>
+<span id="cb6-273"><a href="#cb6-273" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb6-274"><a href="#cb6-274" aria-hidden="true" tabindex="-1"></a>        detector<span class="op">-&gt;</span>confirming <span class="op">=</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb6-275"><a href="#cb6-275" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb6-276"><a href="#cb6-276" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb6-277"><a href="#cb6-277" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-278"><a href="#cb6-278" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(!</span>detector<span class="op">-&gt;</span>confirming<span class="op">)</span></span>
+<span id="cb6-279"><a href="#cb6-279" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb6-280"><a href="#cb6-280" aria-hidden="true" tabindex="-1"></a>        detector<span class="op">-&gt;</span>confirmation_start_timestamp <span class="op">=</span> state<span class="op">-&gt;</span>timestamp<span class="op">;</span></span>
+<span id="cb6-281"><a href="#cb6-281" aria-hidden="true" tabindex="-1"></a>        detector<span class="op">-&gt;</span>confirming <span class="op">=</span> <span class="kw">true</span><span class="op">;</span></span>
+<span id="cb6-282"><a href="#cb6-282" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb6-283"><a href="#cb6-283" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb6-284"><a href="#cb6-284" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-285"><a href="#cb6-285" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">((</span>state<span class="op">-&gt;</span>timestamp <span class="op">-</span> detector<span class="op">-&gt;</span>confirmation_start_timestamp<span class="op">)</span> <span class="op">&gt;=</span></span>
+<span id="cb6-286"><a href="#cb6-286" aria-hidden="true" tabindex="-1"></a>        KALMAN_APOGEE_CONFIRMATION_MS<span class="op">)</span></span>
+<span id="cb6-287"><a href="#cb6-287" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb6-288"><a href="#cb6-288" aria-hidden="true" tabindex="-1"></a>        detector<span class="op">-&gt;</span>triggered <span class="op">=</span> <span class="kw">true</span><span class="op">;</span></span>
+<span id="cb6-289"><a href="#cb6-289" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb6-290"><a href="#cb6-290" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-291"><a href="#cb6-291" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> detector<span class="op">-&gt;</span>triggered<span class="op">;</span></span>
+<span id="cb6-292"><a href="#cb6-292" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb6-293"><a href="#cb6-293" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-294"><a href="#cb6-294" aria-hidden="true" tabindex="-1"></a><span class="dt">bool</span> kalman_main_update<span class="op">(</span>KFMainDetector <span class="op">*</span>detector<span class="op">,</span> <span class="dt">const</span> KFState <span class="op">*</span>state<span class="op">,</span></span>
+<span id="cb6-295"><a href="#cb6-295" aria-hidden="true" tabindex="-1"></a>                        <span class="dt">float</span> deploy_height<span class="op">,</span> <span class="dt">uint32_t</span> now_ms<span class="op">)</span></span>
+<span id="cb6-296"><a href="#cb6-296" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb6-297"><a href="#cb6-297" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(</span>detector <span class="op">==</span> NULL <span class="op">||</span> state <span class="op">==</span> NULL <span class="op">||</span> detector<span class="op">-&gt;</span>triggered<span class="op">)</span></span>
+<span id="cb6-298"><a href="#cb6-298" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb6-299"><a href="#cb6-299" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> detector <span class="op">!=</span> NULL <span class="op">&amp;&amp;</span> detector<span class="op">-&gt;</span>triggered<span class="op">;</span></span>
+<span id="cb6-300"><a href="#cb6-300" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb6-301"><a href="#cb6-301" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-302"><a href="#cb6-302" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(!</span>state<span class="op">-&gt;</span>valid <span class="op">||</span> <span class="op">!</span>isfinite<span class="op">(</span>state<span class="op">-&gt;</span>height<span class="op">)</span> <span class="op">||</span> <span class="op">!</span>isfinite<span class="op">(</span>state<span class="op">-&gt;</span>velocity<span class="op">)</span> <span class="op">||</span></span>
+<span id="cb6-303"><a href="#cb6-303" aria-hidden="true" tabindex="-1"></a>        <span class="op">!</span>isfinite<span class="op">(</span>deploy_height<span class="op">)</span> <span class="op">||</span></span>
+<span id="cb6-304"><a href="#cb6-304" aria-hidden="true" tabindex="-1"></a>        <span class="op">(</span>now_ms <span class="op">-</span> state<span class="op">-&gt;</span>timestamp<span class="op">)</span> <span class="op">&gt;</span> KALMAN_APOGEE_MAX_SAMPLE_GAP_MS <span class="op">||</span></span>
+<span id="cb6-305"><a href="#cb6-305" aria-hidden="true" tabindex="-1"></a>        <span class="op">(</span>state<span class="op">-&gt;</span>timestamp <span class="op">-</span> state<span class="op">-&gt;</span>last_baro_timestamp<span class="op">)</span> <span class="op">&gt;</span> KALMAN_APOGEE_MAX_BARO_AGE_MS<span class="op">)</span></span>
+<span id="cb6-306"><a href="#cb6-306" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb6-307"><a href="#cb6-307" aria-hidden="true" tabindex="-1"></a>        detector<span class="op">-&gt;</span>confirming <span class="op">=</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb6-308"><a href="#cb6-308" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb6-309"><a href="#cb6-309" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb6-310"><a href="#cb6-310" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-311"><a href="#cb6-311" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(</span>detector<span class="op">-&gt;</span>initialized <span class="op">&amp;&amp;</span> state<span class="op">-&gt;</span>timestamp <span class="op">==</span> detector<span class="op">-&gt;</span>last_sample_timestamp<span class="op">)</span></span>
+<span id="cb6-312"><a href="#cb6-312" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb6-313"><a href="#cb6-313" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb6-314"><a href="#cb6-314" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb6-315"><a href="#cb6-315" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-316"><a href="#cb6-316" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(!</span>detector<span class="op">-&gt;</span>initialized <span class="op">||</span></span>
+<span id="cb6-317"><a href="#cb6-317" aria-hidden="true" tabindex="-1"></a>        <span class="op">(</span>state<span class="op">-&gt;</span>timestamp <span class="op">-</span> detector<span class="op">-&gt;</span>last_sample_timestamp<span class="op">)</span> <span class="op">&gt;</span> KALMAN_APOGEE_MAX_SAMPLE_GAP_MS<span class="op">)</span></span>
+<span id="cb6-318"><a href="#cb6-318" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb6-319"><a href="#cb6-319" aria-hidden="true" tabindex="-1"></a>        detector<span class="op">-&gt;</span>confirming <span class="op">=</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb6-320"><a href="#cb6-320" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb6-321"><a href="#cb6-321" aria-hidden="true" tabindex="-1"></a>    detector<span class="op">-&gt;</span>initialized <span class="op">=</span> <span class="kw">true</span><span class="op">;</span></span>
+<span id="cb6-322"><a href="#cb6-322" aria-hidden="true" tabindex="-1"></a>    detector<span class="op">-&gt;</span>last_sample_timestamp <span class="op">=</span> state<span class="op">-&gt;</span>timestamp<span class="op">;</span></span>
+<span id="cb6-323"><a href="#cb6-323" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-324"><a href="#cb6-324" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(</span>state<span class="op">-&gt;</span>height <span class="op">&gt;=</span> deploy_height <span class="op">||</span> state<span class="op">-&gt;</span>velocity <span class="op">&gt;=</span> <span class="fl">0.0</span><span class="bu">f</span><span class="op">)</span></span>
+<span id="cb6-325"><a href="#cb6-325" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb6-326"><a href="#cb6-326" aria-hidden="true" tabindex="-1"></a>        detector<span class="op">-&gt;</span>confirming <span class="op">=</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb6-327"><a href="#cb6-327" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb6-328"><a href="#cb6-328" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb6-329"><a href="#cb6-329" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-330"><a href="#cb6-330" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(!</span>detector<span class="op">-&gt;</span>confirming<span class="op">)</span></span>
+<span id="cb6-331"><a href="#cb6-331" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb6-332"><a href="#cb6-332" aria-hidden="true" tabindex="-1"></a>        detector<span class="op">-&gt;</span>confirmation_start_timestamp <span class="op">=</span> state<span class="op">-&gt;</span>timestamp<span class="op">;</span></span>
+<span id="cb6-333"><a href="#cb6-333" aria-hidden="true" tabindex="-1"></a>        detector<span class="op">-&gt;</span>confirming <span class="op">=</span> <span class="kw">true</span><span class="op">;</span></span>
+<span id="cb6-334"><a href="#cb6-334" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="kw">false</span><span class="op">;</span></span>
+<span id="cb6-335"><a href="#cb6-335" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb6-336"><a href="#cb6-336" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-337"><a href="#cb6-337" aria-hidden="true" tabindex="-1"></a>    detector<span class="op">-&gt;</span>triggered <span class="op">=</span> <span class="op">(</span>state<span class="op">-&gt;</span>timestamp <span class="op">-</span> detector<span class="op">-&gt;</span>confirmation_start_timestamp<span class="op">)</span> <span class="op">&gt;=</span></span>
+<span id="cb6-338"><a href="#cb6-338" aria-hidden="true" tabindex="-1"></a>                          KALMAN_MAIN_CONFIRMATION_MS<span class="op">;</span></span>
+<span id="cb6-339"><a href="#cb6-339" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> detector<span class="op">-&gt;</span>triggered<span class="op">;</span></span>
+<span id="cb6-340"><a href="#cb6-340" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>If you actually read the code, you'll notice that there is also an
+apogee detector included. It's actually quite simple: if both our
+velocity and altitude tell us that we are falling for a set time window,
+we detect apogee. If we ever detect that we are not falling within that
+window, it resets.</p>
+<h3
+id="bonus-the-higher-level-api-that-calls-the-lower-level-filter-code">Bonus:
+the higher-level API that calls the lower-level filter code</h3>
+<p>It might look like a lot, but it's actually just:</p>
+<ul>
+<li>Sanity-check the sensor values</li>
+<li>Call the estimator with the acceleration</li>
+<li>Update with the barometer</li>
+</ul>
+<div class="sourceCode" id="cb7"><pre class="sourceCode C"><code class="sourceCode c"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="pp">#define BARO_LAPSE_RATE_K_PER_M </span><span class="fl">0.0065</span><span class="bu">f</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="pp">#define BARO_R </span><span class="fl">8.314462618</span><span class="bu">f</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="pp">#define BARO_M </span><span class="fl">0.0289644</span><span class="bu">f</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="pp">#define BARO_G </span><span class="fl">9.80665</span><span class="bu">f</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="co">/* ---------- Nominal parameters ---------- */</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="dt">static</span> KFParams params_nominal <span class="op">=</span> <span class="op">{</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span>Q_pos  <span class="op">=</span> <span class="fl">0.08</span><span class="bu">f</span><span class="op">,</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span>Q_vel  <span class="op">=</span> <span class="fl">0.6</span><span class="bu">f</span><span class="op">,</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span>Q_bias <span class="op">=</span> <span class="fl">0.0002</span><span class="bu">f</span><span class="op">,</span></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span>R_baro <span class="op">=</span> <span class="fl">1.2</span><span class="bu">f</span></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="op">};</span></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> init_kalman<span class="op">(</span><span class="dt">float</span> initial_altitude<span class="op">)</span></span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> accel<span class="op">,</span> accel_2<span class="op">,</span> accel_3<span class="op">;</span></span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a>    SensorData sample<span class="op">;</span></span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a>    taskENTER_CRITICAL<span class="op">();</span></span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a>    sample <span class="op">=</span> sensorData<span class="op">;</span></span>
+<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a>    taskEXIT_CRITICAL<span class="op">();</span></span>
+<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-22"><a href="#cb7-22" aria-hidden="true" tabindex="-1"></a>    rotate_vector_by_quat<span class="op">(</span>sample<span class="op">.</span>qw<span class="op">,</span> sample<span class="op">.</span>qx<span class="op">,</span> sample<span class="op">.</span>qy<span class="op">,</span> sample<span class="op">.</span>qz<span class="op">,</span></span>
+<span id="cb7-23"><a href="#cb7-23" aria-hidden="true" tabindex="-1"></a>                          sample<span class="op">.</span>acc_x<span class="op">,</span> sample<span class="op">.</span>acc_y<span class="op">,</span> sample<span class="op">.</span>acc_z<span class="op">,</span></span>
+<span id="cb7-24"><a href="#cb7-24" aria-hidden="true" tabindex="-1"></a>                          <span class="op">&amp;</span>accel_2<span class="op">,</span> <span class="op">&amp;</span>accel_3<span class="op">,</span> <span class="op">&amp;</span>accel<span class="op">);</span></span>
+<span id="cb7-25"><a href="#cb7-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-26"><a href="#cb7-26" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> q_norm_sq <span class="op">=</span> sample<span class="op">.</span>qw <span class="op">*</span> sample<span class="op">.</span>qw <span class="op">+</span></span>
+<span id="cb7-27"><a href="#cb7-27" aria-hidden="true" tabindex="-1"></a>                      sample<span class="op">.</span>qx <span class="op">*</span> sample<span class="op">.</span>qx <span class="op">+</span></span>
+<span id="cb7-28"><a href="#cb7-28" aria-hidden="true" tabindex="-1"></a>                      sample<span class="op">.</span>qy <span class="op">*</span> sample<span class="op">.</span>qy <span class="op">+</span></span>
+<span id="cb7-29"><a href="#cb7-29" aria-hidden="true" tabindex="-1"></a>                      sample<span class="op">.</span>qz <span class="op">*</span> sample<span class="op">.</span>qz<span class="op">;</span></span>
+<span id="cb7-30"><a href="#cb7-30" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> initial_bias <span class="op">=</span> accel <span class="op">-</span> <span class="fl">9.80665</span><span class="bu">f</span><span class="op">;</span></span>
+<span id="cb7-31"><a href="#cb7-31" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(!</span>isfinite<span class="op">(</span>q_norm_sq<span class="op">)</span> <span class="op">||</span> q_norm_sq <span class="op">&lt;</span> <span class="fl">0.8</span><span class="bu">f</span> <span class="op">||</span> q_norm_sq <span class="op">&gt;</span> <span class="fl">1.2</span><span class="bu">f</span> <span class="op">||</span></span>
+<span id="cb7-32"><a href="#cb7-32" aria-hidden="true" tabindex="-1"></a>        <span class="op">!</span>isfinite<span class="op">(</span>initial_bias<span class="op">)</span> <span class="op">||</span> fabsf<span class="op">(</span>initial_bias<span class="op">)</span> <span class="op">&gt;</span> <span class="fl">2.0</span><span class="bu">f</span><span class="op">)</span></span>
+<span id="cb7-33"><a href="#cb7-33" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb7-34"><a href="#cb7-34" aria-hidden="true" tabindex="-1"></a>        initial_bias <span class="op">=</span> <span class="fl">0.0</span><span class="bu">f</span><span class="op">;</span></span>
+<span id="cb7-35"><a href="#cb7-35" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb7-36"><a href="#cb7-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-37"><a href="#cb7-37" aria-hidden="true" tabindex="-1"></a>    kalman_init<span class="op">(</span>initial_altitude<span class="op">,</span> initial_bias<span class="op">);</span></span>
+<span id="cb7-38"><a href="#cb7-38" aria-hidden="true" tabindex="-1"></a>    kalman_set_params<span class="op">(&amp;</span>params_nominal<span class="op">);</span></span>
+<span id="cb7-39"><a href="#cb7-39" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-40"><a href="#cb7-40" aria-hidden="true" tabindex="-1"></a>    currentState <span class="op">=</span> kalman_get_state<span class="op">();</span></span>
+<span id="cb7-41"><a href="#cb7-41" aria-hidden="true" tabindex="-1"></a>    currentState<span class="op">.</span>timestamp <span class="op">=</span> sample<span class="op">.</span>timestamp<span class="op">;</span></span>
+<span id="cb7-42"><a href="#cb7-42" aria-hidden="true" tabindex="-1"></a>    currentState<span class="op">.</span>last_baro_timestamp <span class="op">=</span> sample<span class="op">.</span>timestamp<span class="op">;</span></span>
+<span id="cb7-43"><a href="#cb7-43" aria-hidden="true" tabindex="-1"></a>    last_time_ms <span class="op">=</span> sample<span class="op">.</span>timestamp<span class="op">;</span></span>
+<span id="cb7-44"><a href="#cb7-44" aria-hidden="true" tabindex="-1"></a>    last_baro_update_ms <span class="op">=</span> sample<span class="op">.</span>timestamp<span class="op">;</span></span>
+<span id="cb7-45"><a href="#cb7-45" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb7-46"><a href="#cb7-46" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-47"><a href="#cb7-47" aria-hidden="true" tabindex="-1"></a><span class="co">/* run one KF step */</span></span>
+<span id="cb7-48"><a href="#cb7-48" aria-hidden="true" tabindex="-1"></a>KFState kalmanStep<span class="op">(</span><span class="dt">void</span><span class="op">)</span></span>
+<span id="cb7-49"><a href="#cb7-49" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb7-50"><a href="#cb7-50" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> accel<span class="op">,</span> accel_2<span class="op">,</span> accel_3<span class="op">;</span></span>
+<span id="cb7-51"><a href="#cb7-51" aria-hidden="true" tabindex="-1"></a>    SensorData sample<span class="op">;</span></span>
+<span id="cb7-52"><a href="#cb7-52" aria-hidden="true" tabindex="-1"></a>    taskENTER_CRITICAL<span class="op">();</span></span>
+<span id="cb7-53"><a href="#cb7-53" aria-hidden="true" tabindex="-1"></a>    sample <span class="op">=</span> sensorData<span class="op">;</span></span>
+<span id="cb7-54"><a href="#cb7-54" aria-hidden="true" tabindex="-1"></a>    taskEXIT_CRITICAL<span class="op">();</span></span>
+<span id="cb7-55"><a href="#cb7-55" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-56"><a href="#cb7-56" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(</span>sample<span class="op">.</span>timestamp <span class="op">==</span> last_time_ms<span class="op">)</span></span>
+<span id="cb7-57"><a href="#cb7-57" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb7-58"><a href="#cb7-58" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> currentState<span class="op">;</span></span>
+<span id="cb7-59"><a href="#cb7-59" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb7-60"><a href="#cb7-60" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-61"><a href="#cb7-61" aria-hidden="true" tabindex="-1"></a>    rotate_vector_by_quat<span class="op">(</span>sample<span class="op">.</span>qw<span class="op">,</span> sample<span class="op">.</span>qx<span class="op">,</span> sample<span class="op">.</span>qy<span class="op">,</span> sample<span class="op">.</span>qz<span class="op">,</span></span>
+<span id="cb7-62"><a href="#cb7-62" aria-hidden="true" tabindex="-1"></a>                          sample<span class="op">.</span>acc_x<span class="op">,</span> sample<span class="op">.</span>acc_y<span class="op">,</span> sample<span class="op">.</span>acc_z<span class="op">,</span></span>
+<span id="cb7-63"><a href="#cb7-63" aria-hidden="true" tabindex="-1"></a>                          <span class="op">&amp;</span>accel_2<span class="op">,</span> <span class="op">&amp;</span>accel_3<span class="op">,</span> <span class="op">&amp;</span>accel<span class="op">);</span></span>
+<span id="cb7-64"><a href="#cb7-64" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-65"><a href="#cb7-65" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> dt <span class="op">=</span> <span class="op">(</span><span class="dt">float</span><span class="op">)(</span>sample<span class="op">.</span>timestamp <span class="op">-</span> last_time_ms<span class="op">)</span> <span class="op">/</span> <span class="fl">1000.0</span><span class="bu">f</span><span class="op">;</span></span>
+<span id="cb7-66"><a href="#cb7-66" aria-hidden="true" tabindex="-1"></a>    last_time_ms <span class="op">=</span> sample<span class="op">.</span>timestamp<span class="op">;</span></span>
+<span id="cb7-67"><a href="#cb7-67" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-68"><a href="#cb7-68" aria-hidden="true" tabindex="-1"></a>    <span class="dt">bool</span> baro_valid <span class="op">=</span> isfinite<span class="op">(</span>sample<span class="op">.</span>pressure<span class="op">)</span> <span class="op">&amp;&amp;</span></span>
+<span id="cb7-69"><a href="#cb7-69" aria-hidden="true" tabindex="-1"></a>                      sample<span class="op">.</span>pressure <span class="op">&gt;=</span> <span class="fl">10000.0</span><span class="bu">f</span> <span class="op">&amp;&amp;</span></span>
+<span id="cb7-70"><a href="#cb7-70" aria-hidden="true" tabindex="-1"></a>                      sample<span class="op">.</span>pressure <span class="op">&lt;=</span> <span class="fl">120000.0</span><span class="bu">f</span> <span class="op">&amp;&amp;</span></span>
+<span id="cb7-71"><a href="#cb7-71" aria-hidden="true" tabindex="-1"></a>                      isfinite<span class="op">(</span>sample<span class="op">.</span>temp_baro<span class="op">)</span> <span class="op">&amp;&amp;</span></span>
+<span id="cb7-72"><a href="#cb7-72" aria-hidden="true" tabindex="-1"></a>                      sample<span class="op">.</span>temp_baro <span class="op">&gt;=</span> <span class="op">-</span><span class="fl">50.0</span><span class="bu">f</span> <span class="op">&amp;&amp;</span></span>
+<span id="cb7-73"><a href="#cb7-73" aria-hidden="true" tabindex="-1"></a>                      sample<span class="op">.</span>temp_baro <span class="op">&lt;=</span> <span class="fl">100.0</span><span class="bu">f</span> <span class="op">&amp;&amp;</span></span>
+<span id="cb7-74"><a href="#cb7-74" aria-hidden="true" tabindex="-1"></a>                      isfinite<span class="op">(</span>seaLvlPressure<span class="op">)</span> <span class="op">&amp;&amp;</span></span>
+<span id="cb7-75"><a href="#cb7-75" aria-hidden="true" tabindex="-1"></a>                      seaLvlPressure <span class="op">&gt;</span> <span class="fl">0.0</span><span class="bu">f</span><span class="op">;</span></span>
+<span id="cb7-76"><a href="#cb7-76" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-77"><a href="#cb7-77" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> q_norm_sq <span class="op">=</span> sample<span class="op">.</span>qw <span class="op">*</span> sample<span class="op">.</span>qw <span class="op">+</span></span>
+<span id="cb7-78"><a href="#cb7-78" aria-hidden="true" tabindex="-1"></a>                      sample<span class="op">.</span>qx <span class="op">*</span> sample<span class="op">.</span>qx <span class="op">+</span></span>
+<span id="cb7-79"><a href="#cb7-79" aria-hidden="true" tabindex="-1"></a>                      sample<span class="op">.</span>qy <span class="op">*</span> sample<span class="op">.</span>qy <span class="op">+</span></span>
+<span id="cb7-80"><a href="#cb7-80" aria-hidden="true" tabindex="-1"></a>                      sample<span class="op">.</span>qz <span class="op">*</span> sample<span class="op">.</span>qz<span class="op">;</span></span>
+<span id="cb7-81"><a href="#cb7-81" aria-hidden="true" tabindex="-1"></a>    <span class="dt">bool</span> accel_valid <span class="op">=</span> isfinite<span class="op">(</span>sample<span class="op">.</span>acc_x<span class="op">)</span> <span class="op">&amp;&amp;</span></span>
+<span id="cb7-82"><a href="#cb7-82" aria-hidden="true" tabindex="-1"></a>                       isfinite<span class="op">(</span>sample<span class="op">.</span>acc_y<span class="op">)</span> <span class="op">&amp;&amp;</span></span>
+<span id="cb7-83"><a href="#cb7-83" aria-hidden="true" tabindex="-1"></a>                       isfinite<span class="op">(</span>sample<span class="op">.</span>acc_z<span class="op">)</span> <span class="op">&amp;&amp;</span></span>
+<span id="cb7-84"><a href="#cb7-84" aria-hidden="true" tabindex="-1"></a>                       isfinite<span class="op">(</span>q_norm_sq<span class="op">)</span> <span class="op">&amp;&amp;</span></span>
+<span id="cb7-85"><a href="#cb7-85" aria-hidden="true" tabindex="-1"></a>                       q_norm_sq <span class="op">&gt;=</span> <span class="fl">0.8</span><span class="bu">f</span> <span class="op">&amp;&amp;</span></span>
+<span id="cb7-86"><a href="#cb7-86" aria-hidden="true" tabindex="-1"></a>                       q_norm_sq <span class="op">&lt;=</span> <span class="fl">1.2</span><span class="bu">f</span><span class="op">;</span></span>
+<span id="cb7-87"><a href="#cb7-87" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-88"><a href="#cb7-88" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> kinematic_accel <span class="op">=</span> accel_valid</span>
+<span id="cb7-89"><a href="#cb7-89" aria-hidden="true" tabindex="-1"></a>        <span class="op">?</span> accel <span class="op">-</span> <span class="fl">9.80665</span><span class="bu">f</span></span>
+<span id="cb7-90"><a href="#cb7-90" aria-hidden="true" tabindex="-1"></a>        <span class="op">:</span> currentState<span class="op">.</span>accel_bias<span class="op">;</span></span>
+<span id="cb7-91"><a href="#cb7-91" aria-hidden="true" tabindex="-1"></a>    <span class="dt">bool</span> prediction_valid <span class="op">=</span> kalman_predict<span class="op">(</span>kinematic_accel<span class="op">,</span> dt<span class="op">);</span></span>
+<span id="cb7-92"><a href="#cb7-92" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-93"><a href="#cb7-93" aria-hidden="true" tabindex="-1"></a>    <span class="dt">float</span> baro_alt <span class="op">=</span> NAN<span class="op">;</span></span>
+<span id="cb7-94"><a href="#cb7-94" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(</span>baro_valid<span class="op">)</span></span>
+<span id="cb7-95"><a href="#cb7-95" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb7-96"><a href="#cb7-96" aria-hidden="true" tabindex="-1"></a>        baro_alt <span class="op">=</span> baro_calculate_altitude<span class="op">(</span></span>
+<span id="cb7-97"><a href="#cb7-97" aria-hidden="true" tabindex="-1"></a>            sample<span class="op">.</span>pressure<span class="op">,</span></span>
+<span id="cb7-98"><a href="#cb7-98" aria-hidden="true" tabindex="-1"></a>            seaLvlPressure<span class="op">,</span></span>
+<span id="cb7-99"><a href="#cb7-99" aria-hidden="true" tabindex="-1"></a>            seaLvlTempK</span>
+<span id="cb7-100"><a href="#cb7-100" aria-hidden="true" tabindex="-1"></a>        <span class="op">);</span></span>
+<span id="cb7-101"><a href="#cb7-101" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="op">(</span>kalman_update_baro<span class="op">(</span>baro_alt<span class="op">))</span></span>
+<span id="cb7-102"><a href="#cb7-102" aria-hidden="true" tabindex="-1"></a>        <span class="op">{</span></span>
+<span id="cb7-103"><a href="#cb7-103" aria-hidden="true" tabindex="-1"></a>            last_baro_update_ms <span class="op">=</span> sample<span class="op">.</span>timestamp<span class="op">;</span></span>
+<span id="cb7-104"><a href="#cb7-104" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb7-105"><a href="#cb7-105" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb7-106"><a href="#cb7-106" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-107"><a href="#cb7-107" aria-hidden="true" tabindex="-1"></a>    currentState <span class="op">=</span> kalman_get_state<span class="op">();</span></span>
+<span id="cb7-108"><a href="#cb7-108" aria-hidden="true" tabindex="-1"></a>    currentState<span class="op">.</span>timestamp <span class="op">=</span> sample<span class="op">.</span>timestamp<span class="op">;</span></span>
+<span id="cb7-109"><a href="#cb7-109" aria-hidden="true" tabindex="-1"></a>    currentState<span class="op">.</span>last_baro_timestamp <span class="op">=</span> last_baro_update_ms<span class="op">;</span></span>
+<span id="cb7-110"><a href="#cb7-110" aria-hidden="true" tabindex="-1"></a>    currentState<span class="op">.</span>valid <span class="op">=</span> currentState<span class="op">.</span>valid <span class="op">&amp;&amp;</span></span>
+<span id="cb7-111"><a href="#cb7-111" aria-hidden="true" tabindex="-1"></a>                         prediction_valid <span class="op">&amp;&amp;</span></span>
+<span id="cb7-112"><a href="#cb7-112" aria-hidden="true" tabindex="-1"></a>                         <span class="op">(</span>sample<span class="op">.</span>timestamp <span class="op">-</span> last_baro_update_ms<span class="op">)</span> <span class="op">&lt;=</span></span>
+<span id="cb7-113"><a href="#cb7-113" aria-hidden="true" tabindex="-1"></a>                             KALMAN_APOGEE_MAX_BARO_AGE_MS<span class="op">;</span></span>
+<span id="cb7-114"><a href="#cb7-114" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> currentState<span class="op">;</span></span>
+<span id="cb7-115"><a href="#cb7-115" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<h2 id="lessons-learned">Lessons learned:</h2>
+<p>Add safeguards like the innovation check on the barometer, and log
+when they are hit.</p>
+<p>Barometer spikes during launch, and especially when passing Mach 1,
+are a thing.</p>
+<p>You are limited by your sensors. Our first IMU, the BNO055, has an
+acceleration cap of 4g in fusion mode, and we did use fusion mode to get
+quaternions calculated by the IMU itself. This means that during our
+second launch our measured acceleration capped at 4g while the vehicle
+reached Mach 1. How would this affect the filter? In theory it should
+stop trusting the accelerometer and put all its faith in the barometer.
+To make this more effective, we could extend our current code with
+dynamic Q values.</p>
+<p>Limiting the innovation during shocks is one option, but simply
+ignoring the barometer and accelerometer during events like chute
+deployment is also a valid option.</p>
+<p>Aerospace code needs safeguards upon safeguards upon safeguards:
+quaternion normalization, ... What will you do if the uncertainty grows
+too much? Do you still trust the detector? What is your backup?</p>
+<p>Don't rely on telemetry alone for data: have onboard flash or an SD
+card, and try to make them survive a crash.</p>
+<p>Why not use GPS as external validation? It simply updated too slowly
+in our tests and would add more complexity and risk of bugs, but it
+could be tested as a lower-rate measurement update in a later
+version.</p>
+<h2 id="next-steps">Next steps:</h2>
+<p>Update R_baro and Q values dynamically.</p>
+<p>Build a test chamber to simulate an actual flight without flying, by
+lowering the pressure and applying acceleration to see how the sensors
+behave.</p>
+<p>Read up on actual space code standards and try to conform to
+them.</p>
+<h2 id="validation">Validation</h2>
+<p>Here I present the only decent logs I have: during both flights in
+AnTARES rockets, either the onboard data was missing or the telemetry
+was insufficient. So I developed my own variant on an ESP32 and flew it
+in a baby rocket.</p>
+<p>In the plot you can see that launch was detected very late, because I
+set the launch acceleration threshold too high. You can also see that
+the pyro was fired before apogee detection: I fired it manually because
+I didn't trust it enough yet and just wanted data. The code actually did
+detect apogee right after the spike, which gives me confidence that it
+would have worked.</p>
+<p>You can see how the barometer and accelerometer throw off the Kalman
+filter by about 10 meters, but also how it recovers after the spike,
+which gives me confidence that the covariance model worked.</p>
+<p><img src="image.png" alt="Baby rocket flight" /></p>
+<p>I'd love to have logs like these from a higher-power rocket launch
+:)</p>
+<h2 id="the-end">The end</h2>
+<p>You don't have to thrust my code, there are many examples out there
+if you know where to look, for example the CATS Vega codebase: <a
+href="https://github.com/catsystems/cats-embedded">https://github.com/catsystems/cats-embedded</a></p>
+</article>
+<footer>
+<p>Written by Cedric Mekeirle · <a href="https://jibrilexe.github.io/portfolio-better/">Portfolio</a></p>
+</footer>
+</main>
+</body>
+</html>

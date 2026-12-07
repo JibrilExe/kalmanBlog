@@ -3,13 +3,13 @@
 In November 2025 I was tasked with implementing the altitude estimation for AnTARES' first flight computer.
 It was quite a journey, and with this post I hope to share my experience and knowledge with the world.
 
-Back when I started on this project, I found sources like *Discovery of the Kalman Filter as a Practical Tool for Aerospace and Industry* by Leonard A. McGee and Stanley F. Schmidt (properly link), and many other demos. The paper, while an excellent and very detailed learning source, felt too meaty, and the other websites felt too vague and AI-generated.
+Back when I started on this project, I found sources like [*Discovery of the Kalman Filter as a Practical Tool for Aerospace and Industry*](https://ntrs.nasa.gov/citations/19860003843) by Leonard A. McGee and Stanley F. Schmidt (NASA, 1985), and many other demos. The paper, while an excellent and very detailed learning source, felt too meaty, and the other websites felt too vague and AI-generated.
 My goal is to offer something in between: very technical, to the point, and aimed at anyone trying to implement an altimeter.
 
 
 ## Why Kalman and context:
 The core strength of the filter is that it tries to model noise both from the sensors themselves and from the environment.
-In general, you always use at least one estimator and one physics model to correct it.
+In general, you always use at least one physics model to predict the state and one measurement to correct it.
 
 ### Specific to our flight computer:
 We chose to fuse the accelerometer and the barometer, so environmental noise could come from, for example, pressure anomalies or gusts of wind.
@@ -206,7 +206,7 @@ From this follows the **Kalman gain**, one factor for each state:
 
 $$K = \frac{1}{S}\begin{bmatrix} P_{00} \\ P_{10} \\ P_{20} \end{bmatrix}, \qquad x = x + K\,y$$
 
-This reads as: update each state component by its covariance with the altitude, divided by how sure we are about our measured altitude. Here you see what we mentioned earlier: if the measured altitude noise is smaller than the uncertainty of our filter, K will be larger and the update will be bigger.
+This reads as: update each state component by its covariance with the altitude, divided by how uncertain we are about our measured altitude. Here you see what we mentioned earlier: if the measured altitude noise is smaller than the uncertainty of our filter, K will be larger and the update will be bigger.
 
 We also clamp the innovation to ±50 m, so a single bad barometer reading (for example a pressure spike during launch or ejection) doesn't mess up the filter too much.
 
@@ -708,7 +708,7 @@ Aerospace code needs safeguards upon safeguards upon safeguards: quaternion norm
 
 Don't rely on telemetry alone for data: have onboard flash or an SD card, and try to make them survive a crash.
 
-Why not use GPS as external validation? It simply updated too slowly in our tests and would add more complexity and risk of bugs, but it could be tested as a lower-rate physics model update in a later version.
+Why not use GPS as external validation? It simply updated too slowly in our tests and would add more complexity and risk of bugs, but it could be tested as a lower-rate measurement update in a later version.
 
 ## Next steps:
 
